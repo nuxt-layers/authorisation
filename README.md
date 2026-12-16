@@ -4,7 +4,7 @@
 
 > **AI-driven development.** This repository is part of Nuxt Layers, an experimental initiative in which AI does the principal architecture, development, testing, security assessment and documentation, under human direction. The project owner decides requirements, governance, acceptance and releases. Every contribution meets the same standards, whatever its origin; the method is the *Contributing* entry in [Resources](RESOURCES.md).
 
-`@nuxt-layers/authorisation` is a Foundation capability of the IAM suite: a headless core with an optional presentation part. It is governed by `nuxt-layers/architecture-rules`; the documents it follows are listed in [Resources](RESOURCES.md).
+`@nuxt-layers/authorisation` is a Foundation capability of the IAM suite: a headless core with an optional presentation part. It is governed by `nuxt-layers/architecture`; the documents it follows are listed in [Resources](RESOURCES.md).
 
 ## Responsibility
 

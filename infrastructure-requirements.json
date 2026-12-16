@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "artefact": "authorisation",
+  "requirements": [
+    {
+      "id": "owned-database",
+      "kind": "database",
+      "port": "AuthorisationDatabase",
+      "contract": "CONTRACT.md",
+      "compatibility": "pg-compatible pool (PostgreSQL wire protocol) supplied by the host; PostgreSQL 18 selected provider under infrastructure DB-01; one owner-controlled schema (default authorisation) with separate migration, runtime and diagnostic roles and append-only migrations; verified on PostgreSQL 16",
+      "optional": false,
+      "failureBehavior": "Refuse affected operations and report unavailable until the store and its migrations are ready; no in-memory or file fallback store, and never a synthetic allow."
+    }
+  ]
+}
