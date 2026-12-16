@@ -2,6 +2,16 @@
 
 > **In short:** major changes to `@nuxt-layers/authorisation`, newest first. Formal release versions are suspended during development and resume when a release lifecycle is approved; the 1.0.0 entry is a historical record.
 
+## 2026-12-16
+
+Repository preparation and documentation reconciliation; no change to the runtime, public API, database objects or behaviour.
+
+- New machine-readable declarations: `toolchain.json` (`nuxt-layer-development` profile, recorded from the Development Tools catalogue under ADR-0013) and `infrastructure-requirements.json` (the single owned PostgreSQL store). Both validate against the architecture schemas.
+- New `AGENTS.md` holds the repository's machine-assisted development instructions (the central Development Tools template plus repository-specific requirements); `CLAUDE.md` now imports it (`@AGENTS.md`) so the two cannot diverge.
+- Shared configuration provisioned from `nuxt-layers-test/development-tools`: `.node-version`, `.npmrc`, `.editorconfig` and `.gitattributes` added, and the sprawling generic `.gitignore` replaced with the central baseline plus a small repository-specific section. `CONTRIBUTING.md` now adopts the central contribution text with repository-specific requirements beneath it.
+- `RESOURCES.md` repointed from the former `nuxt-layers/architecture-rules` layout to the current `nuxt-layers/architecture` repository, standards and decisions at a verified commit, adding the approved conceptual design, the infrastructure contract and a *Shared repository resources* provenance section. README and the repository instructions name `nuxt-layers/architecture`.
+- `toolchain.json`'s recorded versions are the Development Tools baseline and lead `package.json`, which an authorised `toolchain sync` will reconcile; this is preparation, not an installed upgrade.
+
 ## 2026-11-10
 
 - Dependency review has no advisory exceptions left: `simple-git` is no longer installed, so its three accepted advisories and the `@simple-git/argv-parser` override are removed, and the `braces` advisory is no longer reported against the installed version.
