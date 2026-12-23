@@ -4,6 +4,7 @@
 
 ## 2026-12-23
 
+- Added the Message Queue permission registry mapping to the target contract (17 names with caller, risk, effect and assurance). Service callers stay limited to low and medium risk; Message Queue's high rating of its service operations and its automated lifecycle maintenance remain to be reconciled.
 - Reconciled target receiving ports and available provider contracts, including Audit target 1; corrected service/guest assurance, opaque source revisions, commit guards, exact HTTP projection and command/cursor integrity binding. Added explicit documentation acceptance traceability and distinguished provider delivery/verification from independent target implementation readiness.
 
 Documentation-only target contract revision (5.0.0-target). No production code, database, runtime package, tests or release changed.

@@ -888,4 +888,25 @@ The Message Queue design retains its dotted public permission vocabulary. Apply 
 | message-queue.subscription.manage | message-queue.subscription:manage |
 | message-queue.subscription.read | message-queue.subscription:read |
 
-Owner message-queue; resource type exactly the portion before colon for each registered permission. MQ supplies a trusted descriptor of that canonical type bound to the actual target and scope; do not change the actual target or infer broad permission from descriptor type. Each registration must have owner-defined description, risk, effect, allowed scopes and assurance, no public/guest eligibility or implicit delegation. Read → view; export and controls → change, independent export permit, high-risk controls require phishing-resistant step-up ≤5 minutes and any stricter required procedure/approval. Handoff, dispatch, consume and evidence relay are scoped workload operations only, never assignable browser privileges. Policy/role grants match canonical names; published MQ dotted names remain unchanged and cannot be accepted as alternate wildcard grants. Unregistered, ambiguous or conflicting entry denies. MQ enforces containment, target revision, approval, audit, lifecycle and current source/recipient decisions independently; registry allowance is necessary not sufficient. Register only through existing source-owner catalogue port, no new Authorisation runtime operation or dependency.
+Owner message-queue; resource type exactly the portion before colon for each registered permission. MQ supplies a trusted descriptor of that canonical type bound to the actual target and scope; do not change the actual target or infer broad permission from descriptor type. Register only through existing source-owner catalogue port, no new Authorisation runtime operation or dependency.
+
+Each registration has an owner-defined description and the classification below. All set publicEligible, guestEligible, delegable and ownerDelegable to false, and name only the scope kinds (tenant, installation) that apply.
+
+| Registry names | Caller | Risk | Effect | Assurance |
+|---|---|---|---|---|
+| administration:read, control:read, custody:read, delivery:read, status:read, subscription:read (each under its message-queue resource) | Person or service | low; the owner may raise it, but a service caller is refused above medium | view | Default for the risk |
+| message-queue.history:export | Person | high | change | AAL2, phishing resistant, at most 300 seconds |
+| message-queue.configuration:manage, message-queue.dispatch:manage, message-queue.recovery:manage, message-queue.subscription:manage | Person | high | change | AAL2, phishing resistant, at most 300 seconds |
+| message-queue.lifecycle:manage, message-queue.provider:manage | Person | critical | change | AAL2, phishing resistant, at most 300 seconds |
+| message-queue:handoff, message-queue:dispatch, message-queue:consume, message-queue.evidence:relay | Service only | medium | change | None: service proof has null human AAL |
+
+Export needs its own permit in addition to the matching read. Controls also need any applicable policy and procedure.
+
+The four service-only permissions are refused to person callers, are never assignable as browser privileges and are excluded from built-in role pattern expansion. They reach a named service identity only through an explicit scoped role or grant.
+
+**Unresolved with Message Queue.** Context and decision rules never permit a high or critical permission to a service caller, and no registration here relaxes that:
+
+- A Message Queue declaration that rates the four service-only permissions high conflicts with this mapping. Registration with that rating does not make them usable: the decision refuses.
+- Automated lifecycle maintenance by a workload cannot use message-queue.lifecycle:manage, which is critical and human only. That mode refuses until Message Queue declares a separate service permission and Authorisation maps it.
+
+Policy and role grants match canonical names. Published MQ dotted names remain unchanged and cannot be accepted as alternate wildcard grants. An unregistered, ambiguous or conflicting entry denies. MQ enforces containment, target revision, approval, audit, lifecycle and current source and recipient decisions independently; a registry allowance is necessary, not sufficient.
