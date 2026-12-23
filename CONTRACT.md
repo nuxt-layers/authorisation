@@ -881,6 +881,7 @@ The Message Queue design retains its dotted public permission vocabulary. Apply 
 | message-queue.evidence.relay | message-queue.evidence:relay |
 | message-queue.handoff | message-queue:handoff |
 | message-queue.history.export | message-queue.history:export |
+| message-queue.lifecycle.maintain | message-queue.lifecycle:maintain |
 | message-queue.lifecycle.manage | message-queue.lifecycle:manage |
 | message-queue.provider.manage | message-queue.provider:manage |
 | message-queue.recovery.manage | message-queue.recovery:manage |
@@ -898,16 +899,13 @@ Each registration has an owner-defined description and the classification below.
 | message-queue.history:export | Person | high | change | AAL2, phishing resistant, at most 300 seconds |
 | message-queue.configuration:manage, message-queue.dispatch:manage, message-queue.recovery:manage, message-queue.subscription:manage | Person | high | change | AAL2, phishing resistant, at most 300 seconds |
 | message-queue.lifecycle:manage, message-queue.provider:manage | Person | critical | change | AAL2, phishing resistant, at most 300 seconds |
-| message-queue:handoff, message-queue:dispatch, message-queue:consume, message-queue.evidence:relay | Service only | medium | change | None: service proof has null human AAL |
+| message-queue:handoff, message-queue:dispatch, message-queue:consume, message-queue.evidence:relay, message-queue.lifecycle:maintain | Service only | medium | change | None: service proof has null human AAL |
 
 Export needs its own permit in addition to the matching read. Controls also need any applicable policy and procedure.
 
-The four service-only permissions are refused to person callers, are never assignable as browser privileges and are excluded from built-in role pattern expansion. They reach a named service identity only through an explicit scoped role or grant.
+The five service-only permissions are refused to person callers, are never assignable as browser privileges and are excluded from built-in role pattern expansion. They reach a named service identity only through an explicit scoped role or grant.
 
-**Unresolved with Message Queue.** Context and decision rules never permit a high or critical permission to a service caller, and no registration here relaxes that:
-
-- A Message Queue declaration that rates the four service-only permissions high conflicts with this mapping. Registration with that rating does not make them usable: the decision refuses.
-- Automated lifecycle maintenance by a workload cannot use message-queue.lifecycle:manage, which is critical and human only. That mode refuses until Message Queue declares a separate service permission and Authorisation maps it.
+Context and decision rules never permit a high or critical permission to a service caller, and no registration here relaxes that: a service-only permission declared high or critical is refused. message-queue.lifecycle:maintain covers only routine disposition already due under Message Queue lifecycle policy; preservation, release and operator-requested disposal stay with message-queue.lifecycle:manage, which only people hold.
 
 Policy and role grants match canonical names. Published MQ dotted names remain unchanged and cannot be accepted as alternate wildcard grants. An unregistered, ambiguous or conflicting entry denies. MQ enforces containment, target revision, approval, audit, lifecycle and current source and recipient decisions independently; a registry allowance is necessary, not sufficient.
 
