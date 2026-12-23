@@ -4,6 +4,8 @@
 
 ## 2026-12-23
 
+- Reconciled target receiving ports and available provider contracts, including Audit target 1; corrected service/guest assurance, opaque source revisions, commit guards, exact HTTP projection and command/cursor integrity binding. Added explicit documentation acceptance traceability and distinguished provider delivery/verification from independent target implementation readiness.
+
 Documentation-only target contract revision (5.0.0-target). No production code, database, runtime package, tests or release changed.
 
 - Reconcile the public contract with AUTHZ-01–13: scoped security domains, explicit deny, strong current authority, bounded grants, immutable intents, external procedure evidence, source events and independent custody, review, recovery, typed operations and guarded HTTP.

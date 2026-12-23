@@ -13,7 +13,7 @@ Foundation IAM capability for resource-aware, server-side access decisions and a
 
 Start with [CONTRACT.md](CONTRACT.md). It defines the package/entry points, composition operation, settings, provider requirements, typed operations, HTTP routes, permissions, errors, events and presentation. A host supplies secure PostgreSQL-compatible connections, verified source facts and caller assertions, trusted time and approved identifier/integrity/error capabilities. Conditional Policy, Workflow, Audit, Privacy and other sources must be independently qualified before applicable effects. Use only published public contracts.
 
-The repository has an existing development version 4 implementation. Contract 5 is the intended incompatible target, not a released or verified runtime. Do not install the current package expecting target exports. See the opening status table and migration requirements in CONTRACT.md, and [PLAN.md](PLAN.md) for remaining work. Consumers may design against the target or create isolated contract-conformant substitutes; no production bypass.
+The repository has an existing development version 4 implementation. Contract 5 is the intended incompatible target, not a released or verified runtime. Do not install the current package expecting target exports. See the opening status table and migration requirements in CONTRACT.md, and [PLAN.md](PLAN.md) for remaining work. The target defines source-side receiving contracts, available provider mappings, bounded wire inputs and documented unavailability outcomes. Independent engineering can proceed against those definitions and isolated substitutes; production activation still requires qualified provider bindings and acceptance. No production bypass.
 
 ## Documents
 

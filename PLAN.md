@@ -4,13 +4,38 @@
 
 ## Target contract implementation readiness
 
-Contract 5 target preparation supersedes the older version 4 implementation backlog where inconsistent. Do not implement legacy approval routes or direct mutation bypasses. Remaining work:
+Target contract 5 is the implementation baseline. The repository-preparation exercise establishes a self-contained target and independently mockable receiving ports. Provider delivery and actual conformance are implementation acceptance, not conceptual blockers; unsupported live modes fail closed. Remaining implementation work:
 
-1. Reconcile Identity current source observations, Authentication assertion v2 and IAM Integration adapters; establish UUID, Cryptographic, Policy/Workflow and Audit provider bindings and affected-mode acceptance.
-2. Implement the target core, one composition call, guarded typed/HTTP surfaces, scope/policy/evidence restrictions, atomic receipts/outbox, migration of legacy state, source lifecycle and restricted restoration.
-3. Implement selected optional presentation, complete help and message resources, and reconcile maintainer documents and actual storage register. Refresh package exports, manifest implementation version, actual dependencies and lockfile in implementation PRs.
-4. Independently verify every CONTRACT.md acceptance condition and G2–G4 in the selected infrastructure; no acceptance evidence has been produced by this documentation change.
-5. Authorised toolchain synchronisation must reconcile package.json, lockfile, workspace and actual CI versions with the declared current catalogue. No package or lockfile changes made here.
+1. Implement the target core and scoped provider bindings exactly as CONTRACT.md defines; establish independently qualified Identity/Authentication/Clock source facts, UUID/Cryptographic integrity and conditional Policy/Workflow/Audit/Privacy authority. IAM Integration adopts the target boundary without cyclic protected calls.
+2. Implement guarded typed/HTTP operations, policy/evidence requirements, atomic receipts/outbox, migration of legacy state, lifecycle and restricted restoration.
+3. Implement selected optional presentation, error/message/help resource contributions and reconcile maintainer documents and actual storage register. Adopt target package exports, dependencies and lockfile when actual implementation is delivered.
+4. Verify G2–G4 using independent consumers, provider failure cases and real scoped PostgreSQL 18. No implementation evidence is asserted by this documentation exercise.
+5. Run authorised coherent toolchain sync before implementation acceptance. The record names the current selected catalogue; previous package manifest/lockfile are deliberately preserved and are not claimed synchronised.
+
+### Repository-preparation acceptance review
+
+| # | Criterion | Documentary evidence / disposition |
+|---|---|---|
+| 1 | Nine documents | All six Markdown documents and three machine-readable declarations at root. |
+| 2 | Governance compliance | RESOURCES.md current architecture/standards/decisions and shared source revisions; AGENTS.md applies hierarchy. |
+| 3 | Design fidelity | CONTRACT.md AUTHZ-01–13 ownership, decision, lifecycle, requirements, all catalogue rows and acceptance; incompatible v4 explicitly separated. |
+| 4 | Interfaces and observable behaviour | Typed composition, exact typed operations, HTTP projection, error/event and presentation definitions, states, idempotency, integrity and limits. |
+| 5 | Ownership and dependencies | Host passes, receiving ports, provider map and scope/absence rules; no duplicated provider authority. |
+| 6 | Security/isolation | Scope, revision/authority, assured caller, guard, evidence and retention rules; domain 1 excluded. |
+| 7 | Independent consumption | Install/Settings/Host passes and public exports provide integration without private imports. |
+| 8 | Contract-conformant mocks | Substitute and failure-mode specification; no production substitutes. |
+| 9 | Implementation specification | Complete target composition, operation/state mapping, scope guards, concrete input/output, failure semantics and verification obligations. Source-owner implementations can be developed concurrently. |
+| 10 | Available public contracts | Provider mapping in CONTRACT.md reconciles current documented source calls and explicitly refuses unsupported semantics rather than claiming runtime compatibility. |
+| 11 | Outstanding cross-owner reconciliation | Identified per provider in CONTRACT.md and tracked above; absence, restricted mode, and future operational acceptance explicit. |
+| 12 | Declaration schemas | Three declarations checked against governing schemas; target status and compatibility version distinguished from implementation. |
+| 13 | Shared resources | Central templates maintained by Development Tools, local shared prefixes/profile files retained and source pinned in RESOURCES.md. |
+| 14 | Local configuration | Required files remain local; current selected toolchain recorded, actual v4 package/lockfile preserved. Existing package operation not re-verified; authorised toolchain synchronisation remains implementation work. |
+| 15 | Target vs implementation | Opening contract status, README, CHANGELOG and capability target marker distinguish v4 actual from v5 target. |
+| 16 | Encapsulation | No cross-schema access, policy/approval duplication or protected source cycle; resource owner retains its invariants. |
+| 17 | Documentation consistency | Shared templates and root documentation align on the target, British English, explicit provider statuses and cited revisions. |
+| 18 | Material scope defects | Authorisation-side requirements expressed as receiving contracts and refusal outcomes; no remaining design issue requires changing another repository to start independent implementation. Actual provider capabilities and integration must be demonstrated by owners. |
+
+The review describes documentation acceptance only. Contract conformance, toolchain installation, provider compatibility and operational acceptance have not been executed.
 
 ## Next (version 4 backlog; superseded where inconsistent)
 

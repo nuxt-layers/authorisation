@@ -38,7 +38,7 @@ Target dependency: `"@nuxt-layers/authorisation": "github:nuxt-layers/authorisat
 | Entry point | Target exports |
 |---|---|
 | `@nuxt-layers/authorisation/core` | `composeAuthorisation`, callable service and lifecycle types |
-| `@nuxt-layers/authorisation/contracts` | All named value types in this contract; strict runtime schemas named `<Type>Schema` for serialisable inputs and outputs, error definitions, permission and event declarations |
+| `@nuxt-layers/authorisation/contracts` | All named serialisable value types and strict runtime schemas named `<Type>Schema`, error definitions, permission and event declarations; no schema for callable functions or opaque runtime handles |
 | `@nuxt-layers/authorisation` | Optional Nuxt layer; selected by host `extends` |
 | `@nuxt-layers/authorisation/capability` | Capability declaration |
 | `@nuxt-layers/authorisation/presentation` | Optional component/locale resources specified below |
@@ -49,7 +49,7 @@ No private imports. Independent headless example (host already owns qualified pr
 ```ts
 import { composeAuthorisation } from '@nuxt-layers/authorisation/core'
 const access = await composeAuthorisation({
-  installationId, database, sources, clock, identifiers, integrity, errors,
+  installationId, database, authority, sources, clock, identifiers, integrity, errors,
   declarations, settings, security, presentation: { enabled: false },
 })
 // host supplies its independently qualified caller and source descriptor
@@ -113,7 +113,7 @@ Use one documented typed composition operation with declarative registration and
 | Theme Manager / UI | Effective semantic theme and shared components | Required only when optional native presentation selected | Headless unaffected if omitted; selected UI fails safely rather than unthemed or inaccessible |
 | Help / i18n | Native resource contribution conventions | Contribution, runtime Help optional | Source publishes help and messages; essential labels and recovery instructions independent of Help service |
 
-No mandatory external policy provider or runtime Workflow call for ordinary decisions or no-procedure changes. Policy and Workflow evidence contract reconciliation remains open; governed effects refuse when required proof is unavailable. Cryptographic now has a published target contract; it is not an accepted implementation. Existing direct mutators, paused-read behaviour, broad wildcard expansion, risk-driven pending changes and best-effort denial sink are migration differences, not target behaviours.
+No mandatory external policy provider or runtime Workflow call for ordinary decisions or no-procedure changes. Governed effects refuse when qualified policy or completion proof is unavailable; the receiving contract is defined here even where provider implementation is pending. Cryptographic now has a published target contract; it is not an accepted implementation. Existing direct mutators, paused-read behaviour, broad wildcard expansion, risk-driven pending changes and best-effort denial sink are migration differences, not target behaviours.
 
 
 
@@ -125,17 +125,19 @@ The types below are normative TypeScript shapes. `Id` is an owner-issued opaque 
 export type Id = string
 export type Uuid = string
 export type Instant = string
-export type Revision = number
+export type Revision = number // Authorisation-owned positive safe integer
+export type SourceRevision = string // opaque nonempty bounded ASCII; never numerically compared
 export type Risk = 'low' | 'medium' | 'high' | 'critical'
 export type Scalar = string | number | boolean | null
 export type Scope =
   | { installationId: Id; domain: 2; kind: 'installation' }
   | { installationId: Id; domain: 3; kind: 'tenant'; tenantId: Id; groupId: Id }
 export type Assurance = { level: 'aal1' | 'aal2'; phishingResistant: boolean; maxAgeSeconds?: number }
-export type Observation = { revision: Revision; asOf: Instant; validUntil: Instant }
+export type Observation = { revision: SourceRevision; asOf: Instant; validUntil: Instant }
+export type VerifiedAssurance = { level: 'aal1' | 'aal2' | null; phishingResistant: boolean; phishingResistantAt: Instant | null }
 export type CallerAssertion = Observation & { context: Scope } & (
-  | { kind: 'person' | 'service' | 'break-glass'; principalId: Id; sessionId: Id; authenticatedAt: Instant; assurance: Assurance }
-  | { kind: 'guest'; guestId: Id; resourceType: Id; resourceId: Id; permissions: readonly string[]; purpose: string; authenticatedAt: Instant; assurance: Assurance }
+  | { kind: 'person' | 'service' | 'break-glass'; principalId: Id; sessionId: Id; authenticatedAt: Instant; assurance: VerifiedAssurance; standing: 'allowed' | 'resume-only' | 'cancel-closure-only' | 'verification-only'; service?: { owningGroupId: Id; credentialId: Id; audience: Id } }
+  | { kind: 'guest'; guestId: Id; sessionId: Id; source: Id; eligibilityRef: Id; resourceType: Id; resourceId: Id; permissions: readonly string[]; purpose: string; authenticatedAt: Instant; assurance: VerifiedAssurance }
   | { kind: 'public' }
 )
 export type ResourceRef = { owner: Id; type: Id; id: Id; scope: Scope }
@@ -145,13 +147,13 @@ export type ResourceDescriptor = ResourceRef & Observation & {
 }
 export type DecisionInput = { caller: CallerAssertion; permission: string;
   resource: ResourceDescriptor; context: Scope; purpose: string; correlationId: Uuid }
-export type Decision = { permission: string; evaluatedAt: Instant;
-  sourceRevisions: Readonly<Record<string, Revision>>; policyRevision: Revision;
-  validUntil: Instant; obligations: readonly string[] } & (
-  | { outcome: 'allow'; allowed: true; via?: 'role' | 'personal-group' | 'grant' | 'installation' | 'guest' | 'public' | 'emergency' }
-  | { outcome: 'deny'; allowed: false; reason: string }
-  | { outcome: 'step-up'; allowed: false; requirement: Assurance }
-  | { outcome: 'unavailable'; allowed: false; reason: string }
+export type Decision = { permission: string;
+  sourceRevisions: Readonly<Record<string, SourceRevision>>; policyRevision: SourceRevision | null;
+  obligations: readonly string[] } & (
+  | { outcome: 'allow'; allowed: true; evaluatedAt: Instant; validUntil: Instant; via?: 'role' | 'personal-group' | 'grant' | 'installation' | 'guest' | 'public' | 'emergency' }
+  | { outcome: 'deny'; allowed: false; reason: string; evaluatedAt: Instant | null; validUntil: null }
+  | { outcome: 'step-up'; allowed: false; requirement: Assurance; evaluatedAt: Instant; validUntil: null }
+  | { outcome: 'unavailable'; allowed: false; reason: string; evaluatedAt: Instant | null; validUntil: null }
 )
 export type FactType = 'string' | 'number' | 'boolean' | 'null'
 export type PermissionDefinition = {
@@ -176,12 +178,13 @@ export type RoleAssignment = Envelope & {
 }
 export type Grantee = { kind: 'principal'; principalId: Id } | { kind: 'group'; groupId: Id }
 export type Grant = Envelope & { issuerId: Id; grantee: Grantee; resource: ResourceRef;
-  resourceRevision: Revision; permissions: readonly string[]; validFrom: Instant; expiresAt: Instant;
+  resourceRevision: SourceRevision; permissions: readonly string[]; validFrom: Instant; expiresAt: Instant;
   onwardDelegation: boolean; independent: boolean; authorityRef: Id; parentId?: Id;
   remainingDepth: number; recipientContext: Scope; state: 'active' | 'restricted' | 'revoked' | 'expired'; purpose: string }
 export type GroupAccess = Envelope & { memberRoleId: Id | null; guestRoleId: Id | null;
   reviewIntervalDays: number | null; lastReviewId: Id | null }
-export type RevisionExpectation = { id: Id; revision: Revision }
+export type RevisionExpectation = { owner: Id; kind: Id; id: Id; revision: Revision | SourceRevision }
+// Own revisions are integers, external revisions opaque strings; owner + kind + ID identify each expectation.
 export type Command = { commandId: Uuid; correlationId: Uuid; scope: Scope; expected: readonly RevisionExpectation[] }
 export type Justification = { reasonCode: string; reference?: string }
 export type RoleSpecification = { roleId: Id; name: string; description?: string; rules: readonly Rule[] }
@@ -190,7 +193,7 @@ export type ChangeTarget =
   | { kind: 'role.unassign' | 'role.restrict' | 'assignment.confirm'; assignmentId: Id }
   | { kind: 'role.activate'; assignmentId: Id; durationMinutes: number }
   | { kind: 'role.deactivate'; assignmentId: Id }
-  | { kind: 'grant.create'; resource: ResourceDescriptor; grantee: Grantee; recipientContext: Scope; permissions: readonly string[]; expiresAt?: Instant; onwardDelegation: boolean; independent: boolean; parentId?: Id }
+  | { kind: 'grant.create'; resource: ResourceDescriptor; grantee: Grantee; recipientContext: Scope; permissions: readonly string[]; purpose: string; expiresAt?: Instant; onwardDelegation: boolean; independent: boolean; parentId?: Id }
   | { kind: 'grant.revoke' | 'grant.restrict'; grantId: Id; resource: ResourceDescriptor }
   | { kind: 'role.define'; role: RoleSpecification }
   | { kind: 'role.delete'; roleId: Id }
@@ -199,30 +202,32 @@ export type ChangeTarget =
   | { kind: 'installation.assign' | 'installation.unassign'; principalId: Id; roleId: Id; authorityRef: Id }
   | { kind: 'access-policy.change'; settings: SecuritySettings }
 export type ChangeIntent = Command & Justification & { target: ChangeTarget }
-export type Digest = { profile: string; value: string }
+export type Digest = { version: 1; profile: string; value: string }
 export type ProcedureEvidence = Observation & (
-  | { status: 'not-required'; policyRevision: Revision }
-  | { status: 'complete'; commandId: Uuid; digest: Digest; scope: Scope; policyRevision: Revision;
-      procedureRevision: Revision; domainRevisions: readonly RevisionExpectation[]; procedureRef: Id;
+  | { status: 'not-required'; policyRevision: SourceRevision }
+  | { status: 'complete'; commandId: Uuid; digest: Digest; scope: Scope; policyRevision: SourceRevision;
+      procedureRevision: SourceRevision; domainRevisions: readonly RevisionExpectation[]; procedureRef: Id;
       participantRefs: readonly Id[]; provenanceRef: Id }
-  | { status: 'pending' | 'unknown' | 'invalid'; policyRevision?: Revision; procedureRef?: Id }
+  | { status: 'pending'; policyRevision: SourceRevision; procedureRef: Id; commandId: Uuid; digest: Digest; scope: Scope }
+  | { status: 'unknown' | 'invalid'; policyRevision?: SourceRevision; procedureRef?: Id }
 )
 export type AccessChange = Envelope & { commandId: Uuid; requesterId: Id; beneficiaryId?: Id;
-  intent: ChangeIntent; risk: Risk; digest: Digest; policyRevision: Revision; procedureRef?: Id;
+  intent: PublicChangeIntent; risk: Risk; digest: Digest; policyRevision: SourceRevision; procedureRef?: Id;
   evidenceRef?: Id; expiresAt: Instant; committedAt?: Instant;
   state: 'recorded' | 'committed' | 'refused' | 'cancelled' | 'expired'; resultRef?: Id }
 export type CommandResult = { commandId: Uuid } & (
   | { outcome: 'committed' | 'unchanged'; certainty: 'committed'; resultRef: Id; revision: Revision }
   | { outcome: 'awaiting-procedure'; certainty: 'no-effect'; changeId: Id; procedureRef: Id }
-  | { outcome: 'refused' | 'conflict' | 'cancelled' | 'expired'; certainty: 'no-effect'; code: ErrorCode }
+  | { outcome: 'refused' | 'conflict' | 'expired'; certainty: 'no-effect'; code: ErrorCode }
+  | { outcome: 'cancelled'; certainty: 'no-effect'; resultRef?: Id; revision?: Revision }
   | { outcome: 'uncertain'; certainty: 'unknown'; code: 'outcome-uncertain' }
 )
 export type Query = { scope: Scope; filters?: { id?: Id; state?: string; roleId?: Id; permission?: string;
   principalId?: Id; from?: Instant; until?: Instant }; sort?: 'id' | 'name' | 'expiry' | 'effective' | 'updated';
   limit?: number; cursor?: string }
-export type Page<T> = { items: readonly T[]; scope: Scope; snapshot: Observation;
+export type Page<T> = { items: readonly T[]; scope: Scope; snapshot: Observation; // owner snapshot revision is its actual canonical decimal token
   continuation: string | null; completeness: 'complete' | 'partial' | 'unknown' }
-export type ScopeResult = Page<{ groupId?: Id; resource?: ResourceRef }> & { permission: string; exclusions: readonly string[] }
+export type ScopeResult = Page<{ kind: 'group'; groupId: Id } | { kind: 'resource'; resource: ResourceRef }> & { permission: string; exclusions: readonly string[] }
 export type Preview = { risk: Risk; digest: Digest; affected: Page<{ principalId: Id; permission: string; effect: 'widen' | 'restrict' | 'unchanged' }>;
   conflicts: readonly string[]; expected: readonly RevisionExpectation[] }
 export type ReviewItem = { id: Id; recordId: Id; revision: Revision; state: string; disposition?: 'confirm' | 'remediate' | 'unresolved'; linkedChangeId?: Id }
@@ -233,7 +238,7 @@ export type RoleDocument = { format: 'nuxt-layers.authorisation.roles'; version:
 export type ExportResult = { scope: Scope; snapshot: Observation; records: Page<RoleAssignment | Grant | GroupAccess | AccessChange | AccessReview | RoleDefinition>;
   disposition: 'complete' | 'partial' | 'held' | 'absent'; limitations: readonly string[] }
 export type DispositionResult = CommandResult & { removed?: number; retained?: number; held?: number; limitations?: readonly string[] }
-export type LifecycleInput = { eventId: Uuid; source: Id; stream: Id; sourceRevision: Revision;
+export type LifecycleInput = { eventId: Uuid; source: Id; stream: Id; sourceRevision: SourceRevision; sequence: Revision;
   type: 'standing' | 'membership' | 'owner' | 'hierarchy' | 'group' | 'tenant' | 'session' | 'resource-withdrawal' | 'resource-transfer';
   scope: Scope; targetId: Id; occurredAt: Instant; correlationId: Uuid }
 export type Progress = { processed: number; pending: number | null; failed: number; checkpoint: string | null;
@@ -268,6 +273,11 @@ export type SecuritySettings = {
 }
 export type SourceResult<T> = { status: 'current'; value: T; observation: Observation } |
   { status: 'absent'; observation: Observation } | { status: 'unavailable' }
+export type QualifiedSettings = { scope: Scope; settings: SecuritySettings; sources: readonly RevisionExpectation[] }
+export type Mechanism = 'policy' | 'workflow' | 'audit' | 'privacy' | 'legal' | 'configuration' | 'presentation'
+export type Applicability = { mechanism: Mechanism; mode: 'not-applicable' | 'required' | 'unknown'; authorityRef: Id }
+export type CommitGuard = { validUntil: Instant; revisions: readonly RevisionExpectation[];
+  commit<T>(effect: () => Promise<T>): Promise<T>; release(): Promise<void> }
 export type ReadOptions = { consistency: 'strong' | 'bounded'; deadline: Instant; signal?: AbortSignal }
 export type Standing = { principalId: Id; kind: 'person' | 'service' | 'break-glass'; status: 'active' | 'paused' | 'suspended' | 'ended' }
 export type GroupFacts = { scope: Scope; lineage: readonly Id[]; state: 'active' | 'orphaned' | 'archived'; personalOf: Id | null; ownerIds: readonly Id[] }
@@ -286,28 +296,39 @@ export type AuthorisationSecurity = {
   verifyCaller(caller: CallerAssertion, options: ReadOptions): Promise<SourceResult<CallerAssertion>>;
   verifyProducer(producer: Producer, operation: string, options: ReadOptions): Promise<SourceResult<Producer>>;
   verifyResource(resource: ResourceRef, options: ReadOptions): Promise<SourceResult<ResourceDescriptor>>;
-  resolvePolicy(intent: ChangeIntent, digest: Digest, options: ReadOptions): Promise<SourceResult<ProcedureEvidence>>;
+  resolvePolicy(input: { intent: ChangeIntent; actor: CallerAssertion; risk: Risk; digest: Digest; widening: boolean; revoking: boolean; beneficiaryId?: Id }, options: ReadOptions): Promise<SourceResult<ProcedureEvidence>>;
   verifyRevisions(expected: readonly RevisionExpectation[], options: ReadOptions): Promise<SourceResult<readonly RevisionExpectation[]>>;
+  acquireCommitGuard(expected: readonly RevisionExpectation[], options: ReadOptions): Promise<SourceResult<CommitGuard>>;
+  effectiveSettings(scope: Scope, options: ReadOptions): Promise<SourceResult<QualifiedSettings>>;
+  applicability(scope: Scope, mechanism: Mechanism, purpose: string, options: ReadOptions): Promise<SourceResult<Applicability>>;
   constraints(resource: ResourceRef, caller: CallerAssertion, purpose: string, options: ReadOptions): Promise<SourceResult<{ prohibited: boolean }>>;
   disposition(instructionRef: Id, scope: Scope, options: ReadOptions): Promise<SourceResult<{ permitted: boolean; held: boolean }>>;
 }
 export type AuthorisationClock = { now(): Instant; assurance(): Promise<SourceResult<{ trusted: boolean }>> }
 export type AuthorisationIdentifiers = { uuid(): Uuid }
+export type IntegrityContext = { scope: Scope; purpose: 'command' | 'role-document' | 'query-cursor'; resource: Id }
 export type AuthorisationIntegrity = {
-  digest(bytes: Uint8Array): Promise<Result<Digest>>;
-  verifyDigest(bytes: Uint8Array, digest: Digest): Promise<Result<boolean>>;
-  protectCursor(bytes: Uint8Array, binding: Uint8Array): Promise<Result<string>>;
-  openCursor(value: string, binding: Uint8Array): Promise<Result<Uint8Array>>;
+  digest(bytes: Uint8Array, context: IntegrityContext): Promise<Result<Digest>>;
+  verifyDigest(bytes: Uint8Array, digest: Digest, context: IntegrityContext): Promise<Result<boolean>>;
+  protectCursor(bytes: Uint8Array, binding: Uint8Array, context: IntegrityContext): Promise<Result<string>>;
+  openCursor(value: string, binding: Uint8Array, context: IntegrityContext): Promise<Result<Uint8Array>>;
 }
 export type DatabaseConnection = { query(sql: string, parameters?: readonly unknown[]): Promise<{ rows: readonly unknown[]; rowCount: number | null }>; release(): void }
 export type AuthorisationDatabase = { pool: { connect(): Promise<DatabaseConnection> }; migrationPool: { connect(): Promise<DatabaseConnection> }; diagnosticPool?: { connect(): Promise<DatabaseConnection> }; schema?: string }
-export type EvidenceReceipt = { eventId: Uuid; receiptRef: Id; scope: Scope; status: 'confirmed' | 'unknown' }
-export type AuthorisationEvidence = { capture(event: AuthorisationEvent): Promise<SourceResult<EvidenceReceipt>> }
-export type AuthorisationEventSink = { publish(event: AuthorisationEvent): Promise<{ acknowledged: boolean }> }
+export type EvidenceReceipt = { eventId: Uuid; scope: Scope } & (
+  | { status: 'confirmed'; receiptRef: Id; assertionFingerprint: Digest; receivedAt: Instant }
+  | { status: 'pending' | 'rejected' | 'unknown' | 'unavailable'; receiptRef?: Id }
+)
+export type AuthorisationEvidence = {
+  capture(event: AuthorisationEvent, options: ReadOptions): Promise<SourceResult<EvidenceReceipt>>;
+  reconcile(eventId: Uuid, fingerprint: Digest, scope: Scope, options: ReadOptions): Promise<SourceResult<EvidenceReceipt>>
+}
+export type AuthorisationEventSink = { publish(event: AuthorisationEvent, options: ReadOptions): Promise<{ status: 'accepted' | 'duplicate' | 'refused' | 'unknown'; eventId: Uuid; custodyRef?: Id }> }
 export type AuthorisationSubjectResolver = { resolveCaller(event: unknown): Promise<CallerAssertion | null> }
 export type PresentationOptions = { enabled: boolean; pagesEnabled?: boolean; paths?: Partial<Record<'groupAccess' | 'sharing' | 'tenantRoles' | 'change' | 'self' | 'review' | 'installation' | 'reporting', string>>; signInRoute?: string; locale?: string }
+export type AuthorisationServiceAuthority = { owner: Id; producer: Producer }
 export type CompositionOptions = {
-  installationId: Id; database: AuthorisationDatabase;
+  installationId: Id; database: AuthorisationDatabase; authority: AuthorisationServiceAuthority;
   sources: { directory: AuthorisationDirectory; governance: AuthorisationGovernance };
   clock: AuthorisationClock; identifiers: AuthorisationIdentifiers; integrity: AuthorisationIntegrity;
   errors: { normalise: (failure: AuthorisationFailure) => AuthorisationFailure };
@@ -317,25 +338,26 @@ export type CompositionOptions = {
   presentation?: PresentationOptions;
 }
 export type AuthorisationBinding = { service: AuthorisationService;
-  decide(caller: CallerAssertion, action: string, resource: ResourceDescriptor): Promise<Result<Decision>>;
+  decide(caller: CallerAssertion, action: string, resource: ResourceDescriptor): Promise<{ allowed: boolean; reason: string }>; // trusted request context owns purpose and correlation
   tasks: readonly { name: string; every: number; run(producer: Producer): Promise<Result<Progress>> }[];
   relay(producer: Producer, scope: Scope, limit?: number): Promise<Result<Progress>>;
+  bindService(authority: AuthorisationServiceAuthority): Promise<Result<AuthorisationService>>;
   close(): Promise<void> }
 export function composeAuthorisation(options: CompositionOptions): Promise<AuthorisationBinding>
 ```
 
-Only a trusted bound resource-owner service may invoke the decision/eligibility methods; the caller assertion identifies the acting subject, not the invoking service. A composed service binding is scoped to its authenticated service owner and declared operation authority; no public HTTP decision oracle. The core validates the authenticated source binding, scope, revision, observation and validity of each response; source reads cannot call back through the protected operation being decided. `verifyRevisions` must establish a current qualified commit boundary (including source owners' guarantees against concurrent invalidation); if a provider cannot establish it, the affected mutation is unavailable. A mere earlier read or user-supplied boolean cannot fulfil the boundary. The evidence port is required before critical release, emergency or exceptional cross-tenant effects as described below; its absence is not an ordinary decision dependency. The source owns independently verified policy absence; no default permit when applicability is unknown. UUID and integrity receiving ports wrap approved public libraries or their conforming substitutes; not custom algorithms. Normalisation must use the canonical Error Normalisation catalogue, preserving approved source code and explicit certainty. A qualified runtime binding never substitutes a mock when a required provider is absent.
+Only a trusted bound resource-owner service may invoke the decision/eligibility methods; the caller assertion identifies the acting subject, not the invoking service. A composed service binding is scoped to its authenticated service owner and declared operation authority; no public HTTP decision oracle. The core validates the authenticated source binding, scope, revision, observation and validity of each response; source reads cannot call back through the protected operation being decided. `verifyRevisions` is a strong comparison only. For an effect requiring an external revision to remain current, `acquireCommitGuard` must return a source-qualified guard covering the exact expected revisions and expiry; `commit` admits the owner transaction/effect only while those facts remain valid under the owner's concurrency guarantees. Acquire before the final authority check, release in finally; no raw SQL or private cross-schema access. The callback is Authorisation's own transaction, not a provider-owned mutation. A failed guard before execution is no-effect; loss of acknowledgement after execution is uncertain, resolved by command receipt. A source may refuse when its public contract cannot supply this guarantee; no fabricated lock, best-effort read, invented source revision or distributed transaction guarantee. For purely local mutations the local transaction and CAS provide the guard. The evidence port is required before critical release, emergency or exceptional cross-tenant effects as described below; its absence is not an ordinary decision dependency. The source owns independently verified policy absence; no default permit when applicability is unknown. UUID and integrity receiving ports wrap approved public libraries or their conforming substitutes; not custom algorithms. Normalisation must use the canonical Error Normalisation catalogue, preserving approved source code and explicit certainty. A qualified runtime binding never substitutes a mock when a required provider is absent.
 
 ## Client and server functions
 
-All core calls return `Promise<Result<T>>`; decision operations return a discriminated Decision in the success result even for a confirmed deny, step-up or unavailable decision; malformed/untrusted calls use the failure variant. `requireAuthorisation` returns a successful allow decision only, otherwise the appropriate safe error. Unexpected provider exceptions are contained; no raw rejection crosses the service boundary. Setup may reject an invalid composition without activating it. Every method below has one input; the trusted caller or producer travels out-of-band in the invocation envelope, never in HTTP JSON. DecisionInput includes caller for exact binding; invocation caller and input caller must match.
+All service operations return `Promise<Result<T>>`; decision operations return a discriminated Decision in the success result even for a confirmed deny, step-up or unavailable decision; malformed/untrusted calls use the failure variant. `requireAuthorisation` returns a successful allow decision only, otherwise the appropriate safe error. Unexpected provider exceptions are contained; no raw rejection crosses the service boundary. Setup may reject an invalid composition without activating it. Every service method below has one input; trusted caller or producer travels in the server-only invocation envelope, never in HTTP JSON. DecisionInput includes the acting assertion and is invoked only through an independently authenticated service binding. In batch calls the actor and all input callers and contexts must match. The service independently verifies its producer authority on every call; it never derives service authority from the acting subject.
 
 ```ts
 export type Call<T> = { actor: CallerAssertion; correlationId: Uuid; input: T }
 export type SourceCall<T> = { producer: Producer; correlationId: Uuid; input: T }
-type R<T> = Promise<Result<T>>
-type ScopedId = { scope: Scope; id: Id }
-type BoundedCommand = Command & { limit?: number; checkpoint?: string }
+export type R<T> = Promise<Result<T>>
+export type ScopedId = { scope: Scope; id: Id }
+export type BoundedCommand = Command & { limit?: number; checkpoint?: string }
 export interface AuthorisationService {
   registerPermissions(call: SourceCall<{ declarations: readonly PermissionDefinition[] }>): R<{ revision: Revision }>
   listPermissions(call: Call<Query>): R<Page<PermissionDefinition>>
@@ -365,12 +387,12 @@ export interface AuthorisationService {
   exportAuthorisationRoles(call: Call<{ scope: Scope }>): R<RoleDocument>
   previewRoleImport(call: Call<Command & { document: RoleDocument }>): R<Preview>
   importAuthorisationRoles(call: Call<Command & { document: RoleDocument; digest: Digest }>): R<CommandResult>
-  exportAuthorisationData(call: Call<Command & { principalId: Id; purpose: string; instructionRef: Id; cursor?: string }>): R<ExportResult>
+  exportAuthorisationData(call: Call<Command & { principalId: Id; purpose: string; instructionRef: Id; cursor?: string }> | SourceCall<Command & { principalId: Id; purpose: string; instructionRef: Id; cursor?: string }>): R<ExportResult>
   exportAuthorisationTenantData(call: Call<Query & { permittedGroups: readonly Id[]; purpose: string }>): R<ExportResult>
   eraseAuthorisationPrincipal(call: SourceCall<Command & { principalId: Id; instructionRef: Id }>): R<DispositionResult>
-  disposeAuthorisationGroup(call: SourceCall<Command & { instructionRef: Id; sourceRevision: Revision }>): R<DispositionResult>
-  disposeAuthorisationTenant(call: SourceCall<Command & { instructionRef: Id; sourceRevision: Revision }>): R<DispositionResult>
-  applySourceLifecycle(call: SourceCall<LifecycleInput>): R<{ status: 'applied' | 'duplicate' | 'stale' | 'gap' | 'refused'; checkpoint: Revision }>
+  disposeAuthorisationGroup(call: SourceCall<Command & { instructionRef: Id; sourceRevision: SourceRevision }>): R<DispositionResult>
+  disposeAuthorisationTenant(call: SourceCall<Command & { instructionRef: Id; sourceRevision: SourceRevision }>): R<DispositionResult>
+  applySourceLifecycle(call: SourceCall<LifecycleInput>): R<{ status: 'applied' | 'duplicate' | 'stale' | 'gap' | 'refused'; checkpoint: SourceRevision }>
   reconcileSource(call: SourceCall<BoundedCommand & { source: Id }>): R<Progress>
   runAuthorisationMaintenance(call: SourceCall<BoundedCommand>): R<Progress>
   relayAuthorisationOutbox(call: SourceCall<{ scope: Scope; limit?: number }>): R<Progress>
@@ -384,6 +406,50 @@ export interface AuthorisationService {
 ```
 
 For GET requests, query parameters are the operation's scalar filters, limit, cursor and sort; the selected server context supplies scope. Path IDs bind exact target and must agree with the selected scope. POST JSON is the operation input minus trusted actor/producer and path identifiers; duplicate supplied identifiers are rejected, not preferred. UUID correlation is established on the server or validated against the trusted request context. HTTP response body is the same Result envelope with safe projection; query/command status and error HTTP statuses follow the catalogue. The typed client `useAuthorisation()` exposes only the HTTP-mapped method names with these browser-safe inputs and outputs; no producer, server decision or arbitrary subject claims. HTTP never accepts a trusted resource descriptor from browser; resolve its resource reference through its owner. Abort before submission is no effect; after submission consult the receipt. Read cancellation stops delivery and never confers permission.
+
+
+### Exact browser input and response bindings
+
+```ts
+export type BrowserChangeTarget =
+  | Exclude<ChangeTarget, { kind: 'grant.create' | 'grant.revoke' | 'grant.restrict' }>
+  | (Omit<Extract<ChangeTarget, { kind: 'grant.create' }>, 'resource'> & { resource: ResourceRef })
+  | (Omit<Extract<ChangeTarget, { kind: 'grant.revoke' | 'grant.restrict' }>, 'resource'> & { resource: ResourceRef })
+export type PublicChangeIntent = Omit<ChangeIntent, 'target'> & { target: BrowserChangeTarget }
+export type BrowserCommand = Pick<Command, 'commandId' | 'expected'>
+export type BrowserQuery = Omit<Query, 'scope'>
+export type BrowserChangeIntent = BrowserCommand & Justification & { target: BrowserChangeTarget }
+```
+
+Only opaque target references, not trusted facts, pass into browser inputs or outputs. A ResourceRef's scope is asserted target identity, not authority; resolve its entire descriptor from the owner and compare the returned ownership/scope. A Change record returned to a client or other consumer contains PublicChangeIntent, never raw descriptor facts, session claims, policy payload or producer credential. Store the immutable verified command fingerprint and qualified references, not a duplicate provider snapshot. Scope in filter/path is a selector only; server resolves and authorises the exact requested scope before any read. For tenant paths the server resolves a verified authorising group for the named tenant (no synthetic root/group). For installation paths use Domain 2 only. Remaining paths bind group, change, review/item or command to existing owner scope; missing or undisclosed targets return the same forbidden response.
+
+| HTTP operation | Client arguments (in addition to path IDs) |
+|---|---|
+| listPermissions, listChanges, listAssignments, listGrants, tenantRoles, installationRoles, self, listAccessReview | BrowserQuery (filters, sort, limit, cursor) |
+| listAuthorisationVisibleGroups | BrowserQuery plus permission |
+| groupAccess, getChange, exportAuthorisationRoles, getCommandResult, getOperationalStatus | no additional body or selectors |
+| explainAccess | principalId? (otherwise self), resource: ResourceRef, permission, purpose |
+| simulateChange, requestChange | BrowserChangeIntent |
+| executeChange | BrowserCommand plus digest |
+| cancelChange, completeReview, openReview | BrowserCommand |
+| recordReviewDisposition | BrowserCommand plus observedRevision, disposition, linkedChangeId? |
+| previewRoleImport | BrowserCommand plus document |
+| importAuthorisationRoles | BrowserCommand plus document and digest |
+| accessReport | BrowserQuery plus measures and dimensions |
+
+GET query encoding: flatten filters as id/state/roleId/permission/principalId/from/until; sort/limit/cursor are individual values. Repeated measures/dimensions parameters represent arrays; reject undeclared/repeated scalar keys, malformed integers, whitespace-only IDs and unqualified filters. Empty parameters are invalid except omitted optional fields. POST uses application/json; commandId is required and if an Idempotency-Key header is present must be identical. No scope/caller/producer/correlation override in POST body. Server constructs full Command with the authoritative scope and server-established correlation. Path parameters are percent-decoded once, validated against ID bounds and never concatenated into SQL. All HTTP results are JSON, no-store; unauthorised record absence and forbidden share the same response. Use the Result shape with only authorised projections. Preview is a read-only POST and never grants or commits access; do not reserve a command ID merely for preview. For a command outcome `conflict`, HTTP 409; refused maps to its code's HTTP status; uncertain maps to 503 and receipt reconciliation; awaiting-procedure 202; successful new creation 201, other known successes 200. Never return HTTP 200 for a false allow or a security denial as though the effect succeeded.
+
+`useAuthorisation()` returns a typed client with the HTTP operation names above. Each takes a single object of the listed arguments plus path IDs named exactly as the route placeholders; returns Promise<Result<the corresponding projected service value>>. Server-only methods are absent. No browser credential, raw decision trace, evidence custody body or private error reason is returned. A visible scope page or preview cannot replace a current server check.
+
+### Canonical identity, digest and cursor interoperability
+
+Use RFC 8785 canonical JSON (UTF-8, no BOM/newline, no duplicate keys, no undefined/non-finite numbers, no coercion) for source-owned immutable command and role-document digest inputs. This is consistent with the Cryptographic and Audit target contracts. Canonicalisation is Authorisation's serialization responsibility; cryptographic operations belong solely to Cryptographic. Current creation digest profile is sha256-v1 when authorised by the independently supplied approved profile; use version 1 plus lower-case hexadecimal 64-character digest, never opaque hash labels without version. If this profile is not approved for the selected scope, refuse rather than substitute; migrations explicitly qualify old/new profile and revalidate source authority.
+
+- Intent commitment: canonical object { version: 1, purpose: 'authorisation.command', operation, scope, actor: { kind, id }, commandId, expected, target, reasonCode, reference? }. Actor id is the source-verified opaque subject or producer ID. The operation is the exact service name (requestChange or importAuthorisationRoles, etc.); target includes exact immutable intended operation input, including verified resource reference and source revision, not ephemeral facts or session identifiers. The target of an import is the role-document digest plus authorised scope and revision. Exclude correlationId, timestamps supplied for transport, procedure evidence and result from the command commitment. Expected revisions sorted by owner, kind, id as UTF-8 lexical ascending; set-like permission lists uniquely sorted; ordered rule sequences remain ordered. Reject duplicate identifiers or keys. An identical same-actor/scope/command retry is matched to the original fingerprint, not a newly fetched target version; changed intent or scope conflicts. Reverify authority and disclosure before returning an existing receipt, never replay an effect.
+- Role document: canonical object { format: 'nuxt-layers.authorisation.roles', version: 1, scope, catalogueRevision, revision, roles } with roles sorted by roleId, rules in declared order, no digest field. Reject invalid versions, scope mismatch, unknown permission or noncanonical role definition; compute hash before preview and verify exact preview digest/target revision on commit. Document digest never proves issuer authority.
+- Cursor binding: canonical object { version: 1, purpose: 'authorisation.query-cursor', scope, callerKind, callerId, operation, filter, sort, pageSize, generation, expiresAt }. The encrypted cursor payload contains only the last authorised stable sort key/id and snapshot revision. Bind the expected scope/caller/operation/filter/sort/page-size independently; use provider-authenticated context for generation and expiry, validate expiry and all fields after opening, reject changed generation/authority, expiry or tampering. Encode returned canonical provider wire as unpadded base64url, bounded 16 KiB; no visible access facts or reusable token. Cursor issuance and read require authorised source, correct scoped integrity profile and current source qualification.
+
+Qualified policy and procedure evidence must bind the exact committed intent fingerprint and source revisions, not the mutable UI preview or a different command's idempotency key. For a received provider revision use the issuing source's exact token instead of coercing or incrementing it. An ordered source stream uses a separate positive integer sequence; detect gaps on sequence, not opaque revision; checkpoint authority remains with source. Only own record/catalogue revisions are numerically compared.
 
 ### Shared values and operation semantics
 
@@ -530,8 +596,8 @@ export type AuthorisationEvent = {
   outcome: string; occurredAt: Instant; recordedAt: Instant; correlationId: Uuid; causationId?: Uuid;
   risk: Risk;
   data: { roleIds?: readonly Id[]; assignmentId?: Id; subjectId?: Id; grantId?: Id; resource?: ResourceRef;
-    grantee?: Grantee; parentId?: Id; authorityRef?: Id; sourceRevision?: Revision; expiresAt?: Instant;
-    changeId?: Id; digest?: Digest; policyRevision?: Revision; evidenceRef?: Id; oldRevision?: Revision;
+    grantee?: Grantee; parentId?: Id; authorityRef?: Id; sourceRevision?: SourceRevision; roleId?: Id; roleRevision?: Revision; validFrom?: Instant; expiresAt?: Instant;
+    changeId?: Id; digest?: Digest; policyRevision?: SourceRevision; evidenceRef?: Id; oldRevision?: Revision;
     newRevision?: Revision; fields?: readonly string[]; reviewId?: Id; dueAt?: Instant; unresolved?: number;
     instructionRef?: Id; removed?: number; retained?: number; held?: number; checkpoint?: string;
     incidentRef?: Id; permission?: string; reasonCategory?: string; assurance?: Assurance }
@@ -599,6 +665,16 @@ Publish native help under help/ and source-scoped contextual IDs above through A
 
 ### Internationalisation
 
+```ts
+export type AuthorisationMessageKey = `authorisation.${'access' | 'assignments' | 'builtInRole' | 'change' | 'changeState' | 'changeType' | 'changes' | 'common' | 'defaults' | 'error' | 'justification' | 'outcome' | 'person' | 'reason' | 'review' | 'risk' | 'roles' | 'route' | 'scope' | 'sharing' | 'self' | 'operations' | 'reporting' | 'policy' | 'permission'}.${string}`
+export type AuthorisationMessages = Readonly<Partial<Record<AuthorisationMessageKey, string>>>
+export type MessageParams = Readonly<Record<string, string | number>>
+export function formatMessage(key: AuthorisationMessageKey, params?: MessageParams): string
+export function resolveMessage(key: AuthorisationMessageKey, locale: string, overrides?: AuthorisationMessages, params?: MessageParams): string
+```
+
+Public stable keys: authorisation.error.<ErrorCode> for every code; authorisation.reason.<reason-token> for each listed authorised reason; authorisation.changeType.<ChangeTarget.kind> for every change kind; authorisation.changeState.<AccessChange.state>; authorisation.outcome.<CommandResult.outcome>; authorisation.risk.<Risk>; authorisation.route.<page key>; authorisation.common.<loading|empty|unavailable|denied|stale|conflict|retry|cancel|confirm|step-up|pending|uncertain|committed>. Dots within kind names are literal. Existing compatible keys remain valid. The presentation catalogue also contains all screen-owned labels, hints, accessibility announcements and validation as localised display resources; those internal labels are not callable security identifiers. Hosts may override only registered keys with matching typed parameters. Missing key produces safe en-GB generic fallback and a bounded diagnostic, never raw provider text.
+
 Publish complete source-owned i18n/ catalogue under authorisation namespace, initial en-GB, additional BCP 47 variants and validated host overrides. Retain existing families access, assignments, builtInRole, change, changeState, changeType, changes, common, defaults, error, justification, outcome, person, reason, review, risk, roles, route, scope, sharing; add self, operations, reporting, policy and permission. Each family covers all labels, headings, field instructions, controls, statuses, confirmations, validation, safe errors and accessible announcements for its operations/screens; error family covers every Errors code and authorised reason keys cover the defined reason tokens. Parameters are explicitly typed named values: count (non-negative integer), role/name (authorised bounded display string), duration/expiry (Clock-formatted), scope label (authorised display text), revision (positive integer), reference (safe opaque token only if authorised). No raw provider text or untrusted markup; validate placeholders, plurals, language metadata and direction; fall back to source en-GB after approved locale matching. Clock/locale preferences control dates, elapsed time, zone and number formatting; identifiers, permission names, digests and policy semantics do not translate. Tenant-entered role names/descriptions are authored content, not automatically translated or substituted; Localisation may support explicitly approved content translation without altering authority. Essential accessible labels and error correction work without optional Help.
 
 
@@ -637,14 +713,14 @@ Evaluate in this order; stop on a decisive refusal and never substitute an allow
 2. Enforce mandatory restrictions: inactive account or restricted session, isolation, personal-group sovereignty, protected owner role, service/guest limits, revoked or expired rights, current source disclosure constraints and explicit applicable prohibitions. A suspended, paused or ended membership contributes no rights, including reads. A separately valid grant that does not depend on that membership may qualify only if principal standing, tenant and other restrictions allow it. A paused account has no ordinary session authority. No policy or grant overrides a prohibition. A domain may impose additional constraints after authorisation; an access decision never establishes business approval or legality.
 3. For an authenticated actor, find at least one effective permit route: active direct membership plus applicable role assignment; explicitly assigned group-and-descendants scope plus active membership at its anchor and verified current lineage in the same tenant; own personal-group role; or current explicit grant to principal or group. Group grants require direct active membership of the grantee group. For an explicitly authorised cross-tenant grant the recipient must have current standing in the separately authorised source context and independently verified target disclosure authority; the resource descriptor always retains its actual target tenant and group. A service identity needs its own active standing and scoped role or grant. For installation administration use a separately issued Domain 2 assignment bound to the actual installation and action; no fallback to tenant roles. For public and guest routes use only the restricted eligibility in the preceding paragraph.
 4. Resolve applicable access-rule revisions and predicates. All conditions of a route must match, including presence and type of each fact; missing facts do not satisfy negative predicates. A matching explicit deny takes precedence over every permit in that context; mandatory source constraints take precedence over all rules. An unknown potentially applicable deny or required constraint makes the decision unavailable. Otherwise union the valid permit routes within the one verified scope, without combining fragments of different grants into a broader grant. No implicit inheritance or aggregation across tenants. If none qualifies, deny.
-5. Apply the strongest applicable authentication requirement from permission, scope, actor and validated security settings. Defaults: low/medium AAL1, high AAL2, critical AAL2 plus phishing resistance and authentication within 900 seconds. Privileged installation administration requires phishing resistance. A step-up result is not permission: repeat the whole decision with newly verified evidence. Never ask the client to assert assurance. Service identities cannot request, approve or activate human access changes or obtain critical permissions; individually scoped trusted machine lifecycle operations have the separate producer interface in public operations. Break-glass has only the emergency actions established by ADR-0007, with its own identity, passkey-only assurance, no ordinary standing roles, mandatory evidence and review; it cannot browse data or administer roles.
-6. Return an allow only for the exact actor, action, resource, scope, verified source/policy revisions, time and obligations evaluated. Report denied, step-up or unavailable separately. The caller enforces remaining domain and procedural obligations. An allow is not transferable, is not a bearer token and cannot authorise later requests.
+5. Apply the strongest applicable authentication requirement from permission, scope, actor and validated security settings. Defaults: low/medium AAL1, high AAL2, critical AAL2 plus phishing resistance and authentication within 900 seconds. Privileged installation administration requires phishing resistance. A step-up result is not permission: repeat the whole decision with newly verified evidence. Never ask the client to assert assurance. Service and guest proofs have null human AAL (never map to AAL1/AAL2). Only eligible explicitly declared low/medium service/guest routes with independently verified limited credential audience, purpose, active standing/source eligibility and appropriate policy may proceed without human AAL. A required human assurance level cannot be met by those assertions; high/critical require actual human proof. Service identities cannot request, approve or activate human access changes or obtain critical permissions; individually scoped trusted machine lifecycle operations have the separate producer interface in public operations. Break-glass has only the emergency actions established by ADR-0007, with its own identity, passkey-only assurance, no ordinary standing roles, mandatory evidence and review; it cannot browse data or administer roles.
+6. Return an allow only for the exact actor, action, resource, scope, verified source/policy revisions, time and obligations evaluated. Report denied, step-up or unavailable separately. The caller enforces remaining domain and procedural obligations. An allow is not transferable, is not a bearer token and cannot authorise later requests. Non-allow has validUntil null; if trusted time is unavailable evaluatedAt is null and no fabricated observation is returned.
 
 Authorisation uses strong current reads of its own effective security state and Clock for every protected decision. High/critical, installation, guest, cross-tenant, access mutation and revocation-sensitive decisions require strong source reads including current session/standing, resource and membership facts. For ordinary low/medium decisions only, a source may supply an explicitly qualified snapshot no older than 30 seconds, measured from authoritative observation, provided no known invalidation exists. Use shorter remaining validity if supplied. Session revocation and account restriction require current verification, not an unexpired stale session claim. Never cache an allow across requests. A visible-scope result expires at the earliest applicable source validity, grant expiry or 30 seconds; high/critical scopes are single-operation only. Consumers must enforce scopes before protected data retrieval (ADR-0006); a resource owner may resolve minimal security metadata through a restricted authority path, not read/disclose protected content to discover whether it is allowed. Recheck each protected result and every sensitive side effect against current facts. Bind mutating operations to the exact source revision and revalidate at the commit boundary; on revision change, ownership transfer or loss of freshness, refuse and repeat safely. A long-running operation reauthorises each separately protected stage and final delivery; already disclosed data cannot be recalled.
 
 ### 2 Permission catalogue, role and access-rule semantics (AUTHZ-05, 07, 09)
 
-Register versioned permission declarations by authenticated source owner at composition/approved activation. The stable name is resource:action; resource consists of lower-case hyphenated segments separated by dots, action is snake_case, maximum 128 characters. Each declaration has description (1–500 characters), risk (low, medium, high, critical), effect (view or change, default change), permitted scope kind(s), public/guest eligibility (default false), delegation eligibility (default false), whether the protected group owner may delegate that exact resource permission (default false), supported typed resource facts and any stronger assurance requirement. No registration from ordinary browser input. Identical definitions are idempotent; conflicting owners or semantics prevent activation. Retiring a permission removes its effect immediately; preserve historic references. Compatible descriptions may change without altering meaning; changed security semantics require explicit compatible migration, review of affected roles and a new effective revision.
+Register versioned permission declarations by authenticated source owner at composition/approved activation. The stable name is resource:action; the declared resource type is the resource portion and must match the trusted descriptor exactly for that owner; resource consists of lower-case hyphenated segments separated by dots, action is snake_case, maximum 128 characters. Each declaration has description (1–500 characters), risk (low, medium, high, critical), effect (view or change, default change), permitted scope kind(s), public/guest eligibility (default false), delegation eligibility (default false), whether the protected group owner may delegate that exact resource permission (default false), supported typed resource facts and any stronger assurance requirement. No registration from ordinary browser input. Identical definitions are idempotent; conflicting owners or semantics prevent activation. Retiring a permission removes its effect immediately; preserve historic references. Compatible descriptions may change without altering meaning; changed security semantics require explicit compatible migration, review of affected roles and a new effective revision.
 
 Roles have an identifier unique within their installation or tenant namespace, meaningful name and optional description, ordered revision and permission rules. Retain built-in identifiers owner, administrator, member and viewer. Owner follows Identity's verified ownership and cannot be manually assigned, removed, made a default or widened into another domain. The owner template permits ordinary operations, explicit Authorisation management permissions and exact owner-delegable resource permissions declared by their source. The owner may administer assignments in the owned group within its verified authority; a delegated manager requires an explicitly scoped assignment/delegation mandate and may not extend its scope. Administrator permits ordinary operations and explicit grant management, member permits ordinary view/create, viewer ordinary view; all remain subject to scope, risk, actual registry, standing and other constraints. No superuser. Built-in wildcard expansion covers only registered low/medium permissions; high/critical permissions require exact explicit names and assurance. A role's delegable exact permission must be declared eligible by its source. A holder may grant it only within their verified delegation mandate. For new roles, snapshot wildcard expansion against the catalogue revision; a newly registered permission is not silently inherited, and an explicit governed role revision is necessary to expand it. Preserve existing wildcard meanings for the accepted migration snapshot. Roles cannot reference another role; there is no recursive role inheritance.
 
@@ -674,7 +750,7 @@ A request intent is immutable once recorded; allowed owner states are recorded, 
 
 ### 4 Logical information model
 
-All owned records use explicit installation scope; tenant-owned records also carry actual tenant and owning group. Installation records carry installation authority scope and no fabricated group. Identifiers are opaque: principal, group, tenant, role and resource references follow the issuing owner's public contract; existing identifiers of up to 128 safe ASCII characters remain accepted where compatible. New owned record, command, event and correlation IDs are UUIDs generated through the approved public identifier contract or platform-compatible approved generator. Revisions are positive monotonically increasing integers per record/stream; expected revisions must match. Instants use Clock's canonical UTC interchange and millisecond precision; periods are half-open [start,end), days mean elapsed 24-hour days. An invalid or future authentication instant never qualifies. All records are restricted security information, including pseudonymous personal identifiers. No credentials, contact details, arbitrary free text or domain record bodies are stored.
+All owned records use explicit installation scope; tenant-owned records also carry actual tenant and owning group. Installation records carry installation authority scope and no fabricated group. Identifiers are opaque: principal, group, tenant, role and resource references follow the issuing owner's public contract; existing identifiers of up to 128 safe ASCII characters remain accepted where compatible. New owned record, command, event and correlation IDs are UUIDs generated through the approved public identifier contract or platform-compatible approved generator. Revisions are positive monotonically increasing integers per owned record/stream; expected revisions must match. Instants use Clock's canonical UTC interchange and millisecond precision; periods are half-open [start,end), days mean elapsed 24-hour days. An invalid or future authentication instant never qualifies. All records are restricted security information, including pseudonymous personal identifiers. No credentials, contact details, arbitrary free text or domain record bodies are stored.
 
 | Field | Type | Required / cardinality | Meaning, authority and constraints |
 |---|---|---|---|
@@ -728,25 +804,37 @@ Health reports distinguish ready, degraded optional integration, restricted affe
 Use the selected infrastructure catalogue, connection schema and acceptance register. The Docker Desktop development profile declares application PostgreSQL 18 with distinct owner migration, runtime and diagnostic connections; use no bootstrap credential, private Temporal database or unrelated network. DB-01 owner-level scoped roles, migrations, isolation and logical/PITR recovery apply; APP-02/03/04 are integrated backup, monitoring/time and restart/recovery obligations under their owning parties. UTC-01 applies to the selected trusted time provision. Declared resources are not accepted operational readiness. No S3, Temporal, search extension or external policy engine is required directly by Authorisation; optional scheduling/transport are through their owner contracts. Independently managed installations use exclusive environments and security authorities. Production connection availability must be established through the selected catalogued environment, never inferred from development.
 
 
+
 ### Provider contract reconciliation and migration
 
-| Provider or consumer | Reviewed public boundary | Alignment / outstanding work before operational acceptance |
-|---|---|---|
-| Identity | Contract 1: getIdentityDirectory().resolveActor/describeGroup and getIdentityAccessGovernance().describeGroup/isOwner/countOwners | Current standing, direct membership, lineage and ownership mapping. Source revisions, independent installation appointment and exact current authority at commit must be verified; legacy Identity approvals are not target procedure evidence. |
-| Authentication | Contract 2 target (implementation 1): authentication-assertion, current session/standing and guest/service/emergency claims | Require verified assertion with domain, resource/purpose/expiry and current revocation. Version 1 structural principal or client session claim is not version 2 evidence; independent conformance pending. |
-| IAM Integration | Root contract documents legacy manual adapters and approval routes | Adopt target composition, source lifecycle and scoped policy/procedure/evidence binding; no host mapping of owner/default roles, recursive calls or legacy approval fallback. |
-| Clock | Contract 1.3, compatibility 1, createClock / now and trusted time assurance | Use canonical instants and elapsed arithmetic, qualified independent time; no plain system fallback in security-sensitive modes. Trusted time readiness remains required. |
-| Error Normalisation | Published 0.1.0 normaliseError(raw, inputCode, catalogue, context?, disclosure?) | Source-owned codes and explicit certainty map through this function; validate schema-1 catalogue and preserve coarse disclosure. |
-| Cryptographic | Published target contract 1: generateDigest, verifyDigest, profile validation, encrypt/decrypt with authenticated data | Use approved profile and canonical bytes; bind cursors to caller/scope/filter/generation/expiry with authorised custody. Target-to-target reconciliation and provider acceptance necessary. |
-| UUID Generator | Root contract unavailable | Approved independently conformant generation required; no claimed provider signature. |
-| Configuration | Contract 1, legacy access and governance ports | Supply independently qualified effective settings and revision without protected circular query; target activation and provenance binding not verified. |
-| Audit | Published development candidate, independent producer intake and durable custody | Confirm exact assertion registration, scope, matching immutable ID and qualified receipt; candidate is not accepted custody. No recursive view access check. |
-| Policy / Workflow | Root contracts unavailable | Independently verified applicability and completion evidence per ProcedureEvidence; refuse when required and unavailable. No invented provider interface or local approvals. |
-| Privacy / Legal Compliance | Root contracts unavailable | Qualified disclosure/hold/disposition instructions required when applicable; refuse affected operation if unavailable. |
-| Theme Manager / UI | Published contracts, Theme Manager identifies composition blocker; UI generic Vue components | Selected mode uses semantic theme and accessible components; verify provider composition, no unthemed selected presentation. |
-| Other optional integrations | Source-owned public contracts for domain facts, transport, scheduling, reports, notices, help, profile and external mapping | Optional by mode only; no runtime delegation of access decision, ownership, approval state or confidentiality. Verify published bindings before selection. |
+The following are Authorisation-owned receiving and outgoing mappings. The provider owns the facts, evidence, revisions and its actual callable interface. A mapping is complete for independent target implementation when its inputs, qualification, absence/failure behaviour and output are specified; an unavailable provider may be represented by an explicitly isolated conforming test double. Neither a target contract nor a structurally compatible legacy interface establishes an accepted operational binding.
 
-Where a provider publishes a root contract without an explicit compatibility version (Audit, Theme Manager, UI), the manifest uses null/unpublished for the versioned compatibility declaration, not an assertion that its root document is absent. Error Normalisation is identified by its published 0.1.0 package baseline pending explicit compatibility numbering. Version 4 and target 5 are incompatible. Do not expose the old direct mutation and decision-on-change routes as target entry points. Explicitly migrate pending changes to immutable intent and external reference, retire old wildcard expansion with the accepted registry snapshot, restrict paused rights and unqualified external grants, establish producer authority and evidence capture, and reconcile durable record/command IDs before reactivation. Existing implementation and nested maintainer documents remain implementation evidence; update them in the implementation phase. The target manifest's numeric compatibility version and exports are declarations, not package.json implementation evidence.
+| Provider / current public contract | Authorisation-owned mapping and qualification | Refusal / operational acceptance |
+|---|---|---|
+| Identity contract 1: `getIdentityDirectory().resolveActor(identityId, { consistency: 'strong' })`, `describeGroup(groupId, { consistency: 'strong' })`; `getIdentityAccessGovernance().describeGroup({ groupId, identityId, correlationId })`, `isOwner({ identityId, groupId })` / `countOwners({ groupId, excluding })` | Map identity ID to principalId, direct membership status, group hierarchy and exact tenant/owner facts into standing/group/memberships/governance. Read only the documented independent queries; null means not found, exception unavailable. Establish actual installation binding, source revision/as-of/valid-until and independently qualified appointment; never derive standing from role or reconstruct missing lineage. | Legacy queries do not establish all target revision, appointment, paged membership or commit-guard semantics. Return unavailable for the affected source fact rather than mint revision or use receipt time as source freshness. Updated Identity/IAM binding is subsequent operational acceptance, not a prerequisite for implementing this receiving interface. |
+| Authentication target 2 (implemented v1): `getAuthenticatedPrincipal(event)` / `requireAuthenticatedPrincipal(event, requirement?)` → AuthenticatedPrincipal | Validate current session/token at source, installationId, opaque principalId/sessionId, authenticatedAt, phishingResistantAt, expiresAt, assurance and standing; bound exact request scope independently, not from session claims. Preserve epoch/identity/policy as qualified opaque composite revision (no numerical comparison). For service require service owningGroupId, credentialId, audience; no human AAL. For guest require source/eligibilityRef, exact guest tenant/group/resource/purpose/operations and independently current source eligibility. Independently verified emergency assertion only via ADR-0007, never reinterpret normal principal. | Null/expired/restricted session denies ordinary access; provider fault unavailable. Missing target provenance, service/guest/emergency fields or current session validation fails closed. No v1 remembered-device elevation or conversion of machine proof into AAL. |
+| Clock compatibility 1, contract 1.3: `createRequiredClock(provider, settings?)` / `now()` from /core | Adapt required now(): string; use canonical Clock parse/compare/elapsed functions; infrastructure-qualified time assurance separately supplies validUntil and observation. Canonicalise to UTC millisecond without rounding an expiry later. | Clock errors/invalid reading or missing current Infrastructure assurance refuse affected operations; do not infer synchronisation from a valid clock value. |
+| Error Normalisation 0.1.0: `normaliseError(raw, inputCode, catalogue, context?, disclosure?)` | Use schemaVersion 1, source authorisation, revision "5", exact listed code as inputCode; code authorisation.<code>, matching category, messageKey authorisation.error.<code>. Map no-effect to rejected (or cancelled), committed to committed, unknown to uncertain. Retry no for confirmed security/validation refusal; conditional for assurance, conflict, procedure, evidence, rate-limit, unavailable/uncertain and internal failures. Only default public projection or explicitly qualified publicCode/field; map authorised result to local HTTP code vocabulary. | Unknown or invalid catalogue yields generic internal-error/unclassified, never raw exception or successful permission. Catalogue validation failure prevents readiness. |
+| Cryptographic target 1: `generateDigest({ ...request, content })`, `verifyDigest({ ...request, content, expected })`, `validateProfile`, `encrypt`, `decrypt`, `encodeValue`, `decodeValue` | For sha256-v1 pass exact canonical UTF-8 bytes as content kind bytes; Request binds ownership, context (installation, source authorisation, exact purpose/scope/resource and tenant/group), current policy, authority and controls. Convert Digest version/profile/algorithm/bytes to version 1 and lower-case hex; on verification reconstruct exact Digest kind digest, algorithm SHA-256 as defined by provider, and bytes. Only success/valid proves integrity. For cursor select authorised authenticated-encryption profile with independently supplied key provider, exact scope, expected binding in additionalContext and authorised policy; use provider encode/decode wire, not home-grown encryption. | Retired-for-create profile, missing key/custody, invalid/indeterminate result, wrong context or mismatch refuses; historical read only if independently allowed; no custom crypto. Provider target acceptance remains external. |
+| Audit target 1: `createAuditIntake({ audit, resolveClaim })`, `submit(event, assertion)`, `reconcileReceipt(event, { sourceEventId, assertionFingerprint })` | Register source definitions for listed event types with exact permitted facts, risk/capture tiers; map eventId to sourceEventId, registered type/version/action, exact resource ref, outcome, occurrence/observation time, revision/sequence, correlation/causation and approved minimal facts. Audit resolves actor/producer/scope from independent trusted source context, not assertion fields. The receiving adapter computes and persists the exact Audit assertion fingerprint using Audit's documented canonicalisation, not a digest of the raw source event; the first durable attempt and subsequent retry must use identical assertion bytes. Retain stable assertion fingerprint. Map only accepted receipt (including duplicate accepted) with matching sourceEventId, evidenceId, sequence, expected scoped assertion and qualified receipt time to confirmed. Pending/rejected/uncertain/unavailable remain distinct; retry/reconcile exact ID/fingerprint. | No checkpoint on pending, unknown or mismatch. Audit receipt is custody, not permission, procedure approval or proof of effect. Capture before applicable critical release; no recursion through Audit view access. Separate actual outcome event. |
+| UUID Generator (root contract unavailable) | Required receiving port returns approved canonical lowercase UUID for each newly owned event/record/command identity. Existing UUID remains stable through retry; check syntax and local uniqueness before effect. | No claimed provider export, direct randomness or guessed algorithm; missing qualified binding prevents generating new IDs. |
+| Configuration contract 1: `getConfiguration({ tenantId?, groupId?, keys?, visibility: 'server' })` | Register Authorisation settings with owner/version/source-owner validator. Read exact scope/keys by independent trusted provider path; map effective values + per-key revisions/provenance/qualification to QualifiedSettings, preserve external revisions. Validate floors on activation and recheck before decision; baseline values only if no applicable governed requirement. | Legacy unverified values, incompatible revisions, or reciprocal protected access cannot qualify. Configuration owns storage, Authorisation owns security semantics. |
+| Policy and Workflow (root contracts unavailable) | Resolve independently applicable policy against immutable change facts (scope, actor/beneficiary, kind/risk/effect, exact revisions, duration, digest); confirmed absence is `not-required`. Required procedure returns pending reference until qualified completion binds the exact command ID, digest, scope, policy/procedure revisions, participants and expiry. On cancel publish the source outcome; Workflow owns any procedure cancellation. | Unknown applicability, stale policy, missing/mismatched/expired/replayed completion never authorises execution. No local approval, vote, delay or invented provider operation. |
+| Privacy / Legal Compliance (root contracts unavailable) | Qualified applicability, disclosure constraints and exact subject/scope/purpose disposition instruction with provenance/expiry; independently identify holds and lawful retention. | Unknown applicable restriction denies affected disclosure/destruction; suppress revoked access immediately regardless of hold. |
+| IAM Integration (legacy root contract), resource owners | Wire accepted source bindings and derive shared caller/decision interfaces once; resource owner resolves exact minimal descriptor and independently rechecks domain invariants before effect/release. Consumer passes its source registration, scoped service authority, actual resource reference and intention. | Legacy approval/role wiring is not target; no new coupled IAM module import. Missing provider fields or trust refuse; no private schema access. |
+| Message Queue current contract: `composeMessageQueue(options).handoff` | Optional delivery adapter transmits only immutable committed outbox fact and trusted source claim; verify exact stable event ID and accepted or duplicate custody before checkpoint, distinct from Audit. | Retain pending on refusal/unknown, retry same ID; no queue outage permits stale role or postpones revocation. |
+| Profile contract 2: `lookupProfileDisplayNames({ viewerId, subjectIds, groupId?, purpose: 'administration' })` | Optional presentation only; exact authorised context, bounded ≤200 subject IDs, preserve Profile disclosure/redaction, never use display name for authority. | Missing/denied/unavailable displays opaque placeholder without leaking identity. |
+| Attendance target 1, and domain owners | Guest eligibility from independent source; scoped resource identity, exact purpose/action/expiry/withdrawal status matched to verified guest claim. No Attendance-owned permission. | Guest mode refuses if source or Authentication binding cannot qualify; normal resource access independent. |
+| Theme Manager / UI current root contracts | Optional native presentation uses effective semantic theme and shared components only; validate selected UI dependencies, no duplicate theme. | Disable selected surface if binding not compatible; headless remains usable. |
+| Other conditional sources: Scheduler, Reporting, Notifications, Help, Localisation, Logging, Caching, Verification, Integrations | No direct mandatory integration. Scheduler may call same owned task handler; Reporting consumes guarded accessReport; notices consume scoped source events; help and localisation consume source resource contributions; logging consumes minimised diagnostics; Caching only qualified immutable/short-lived inputs; Verification supplies qualified source facts; Integrations submits owner-scoped proposals. Use only published owner interfaces once available. | Unsupported optional mode remains disabled. No alternative authority; no fabricated provider signature or bypass. |
+
+#### Authorisation-side binding rules
+
+At composition verify the installation, service owner, operation audience, expiry and provider compatibility per selected mode. Publish service handles through a binding established once by the composition root; obtain authenticated resource-owner or producer authority through the supplied verifier before returning a scoped service handle. Recheck producer scope, authority and current time for every call (source queries are independently trusted reads, not recursively authorised management operations). Never make a single host-wide unrestricted service handle available to all modules. The documented receiving types are sufficient to build fixtures even if a source owner cannot yet supply those facts. Missing mandatory provider means the affected operation or composition is unavailable; optional absence is allowed only where independently confirmed not applicable. A provider returning an empty/null value cannot establish non-applicability. Unknown policy/evidence is not confirmed absence.
+
+The shared ADR-0012 adapter uses `decide(caller, action, resource)` with trusted request purpose and correlation attached by the bound invocation context; it unwraps only a successful allow. All other results map to allowed:false, distinguish deny, step-up and unavailable by safe reason, and never throw an accidental permit. Caller scope and assurance come from source-verified assertions, never user input. Domain consumers must use the same issuing capability-approved permission identifier; where a current provider uses a dotted identifier and Authorisation's accepted grammar uses colon operations, register an explicit owner-qualified mapping at composition, one-to-one and reviewed with owner, never guess or normalise ambiguous names. Until resolved, unregistered names deny.
+
+Version 4 and target 5 are incompatible. Explicitly migrate pending changes to immutable intent and external reference; restrict paused rights and unqualified external grants; reconcile wildcard registry snapshot, durable records, command IDs, producer authority and evidence before reactivation. Existing implementation, package.json and nested maintainer documents remain version 4 evidence. No target exports are claimed available. Source-owned future delivery, actual interoperability and G2–G4 evidence are separate from documentation acceptance.
 
 ### Substitutes and independent verification
 
@@ -773,5 +861,5 @@ The following are acceptance conditions, not execution evidence. Apply all gover
 | G4 | Integrated IAM and resource-owner operation | Current accepted Identity, Authentication, Clock and domain contract bindings establish source authority without reciprocal runtime dependency; representative protected domain create/read/share/revoke and accountless guest/public paths use pre-query scope and current source checks; no host-owned permission logic. |
 | G4 | Installation lifecycle and cross-owner integration | Verify first-owner activation, invitation-only Domain 2 appointment, separate Domain 3 onboarding, scoped support, emergency restrictions and recovery; applicable Policy/Workflow, Audit, Message Queue, Scheduler, Reporting, Privacy and Help flows use their public contracts, including unavailable providers, replay and revocation. APP-02/03/04 and applicable trusted-time readiness evidence belong to designated owners. |
 
-The access-decision and access-administration boundaries are established by the accepted architecture. No new general policy engine, external decision authority or architectural restructuring is required. The Policy/Workflow evidence contracts and accepted Cryptographic and UUID provider bindings must be established by their respective owners before affected governed or integrity-protected operations can be accepted; unavailable required evidence must refuse execution. That provider delivery is not evidence of a functioning integration and does not authorise an IAM workaround.
+The access-decision and access-administration boundaries are established by the accepted architecture. No new general policy engine, external decision authority or architectural restructuring is required. Provider-owned contract publication and accepted operational bindings remain subsequent cross-owner implementation/acceptance deliverables. The receiving interfaces and failure semantics are fully specified for independent Authorisation implementation and substitutes; unavailable required evidence must refuse execution. That provider delivery is not evidence of a functioning integration and does not authorise an IAM workaround.
 

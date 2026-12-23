@@ -21,7 +21,7 @@
   "profile": "nuxt-layer-development",
   "source": {
     "repository": "nuxt-layers-test/development-tools",
-    "revision": "ccc1a524908adc5ac32a7ff92763343e7f67e19a85c7cd82021eede42391a2d7",
+    "revision": "7c6d160bf069d82a63b19903e1a210ab32dafced49ee3bd29082014108c8cd69",
     "path": "toolchain-catalogue.json"
   }
 }

@@ -48,7 +48,7 @@
         "directory-query",
         "governance-facts"
       ],
-      "purpose": "Obtain authoritative current principal standing and scope from independently available Identity source reads. Read verified direct membership/group context from the independently available directory contract; no protected mutation. Read independent tenant/group and owner governance facts required for applicable decisions; no recursive protected command."
+      "purpose": "Contract 1 independent directory and governance reads; qualified current standing, scope, revisions and appointment facts required by the target receiving ports. Legacy gaps refuse affected operations."
     },
     {
       "capability": "ErrorNormalisation",
@@ -101,13 +101,12 @@
     },
     {
       "capability": "Audit",
-      "contractVersion": null,
-      "contractStatus": "unpublished",
+      "contractVersion": "1",
       "optional": true,
       "interfaces": [
         "evidence-intake"
       ],
-      "purpose": "Consume independently authenticated source intake and qualified receipt, not protected evidence-query authority."
+      "purpose": "Audit target contract 1: independently authenticated source intake, stable assertion ID/fingerprint, qualified accepted custody receipt. Required for applicable mandatory custody modes; no reciprocal protected view query."
     },
     {
       "capability": "Privacy",
@@ -157,7 +156,7 @@
       "interfaces": [
         "authentication-assertion"
       ],
-      "purpose": "Required in authenticated/guest modes, independently verified caller assertion; public mode only if explicitly eligible."
+      "purpose": "Target contract 2 assertion; qualified current human/service/guest proof, scope, expiry, standing and opaque source revisions. Required for authenticated modes; no fabricated AAL."
     },
     {
       "capability": "Policy",
@@ -225,10 +224,15 @@
       "port": "AuthorisationSubjectResolver",
       "optional": true,
       "purpose": "Required in HTTP mode"
+    },
+    {
+      "port": "AuthorisationServiceAuthority",
+      "optional": false,
+      "purpose": "Authenticated source-bound service authority; never actor-derived"
     }
   ],
   "integration": {
-    "consumers": "Target contract 5; runtime version 4 is not conformant. Consumers use only permitted public operations and source-qualified metadata.",
+    "consumers": "Target compatibility 5; existing package exports version 4 only. Independent substitutes implement the scoped receiving contracts; unavailable or incompatible provider modes fail closed.",
     "composition": "One composeAuthorisation operation; no IAM import cycle; host supplies qualified source ports and owner-scoped resources. Optional HTTP and presentation."
   },
   "status": "target-contract"
