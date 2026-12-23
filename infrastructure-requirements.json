@@ -7,9 +7,18 @@
       "kind": "database",
       "port": "AuthorisationDatabase",
       "contract": "CONTRACT.md",
-      "compatibility": "pg-compatible pool (PostgreSQL wire protocol) supplied by the host; PostgreSQL 18 selected provider under infrastructure DB-01; one owner-controlled schema (default authorisation) with separate migration, runtime and diagnostic roles and append-only migrations; verified on PostgreSQL 16",
+      "compatibility": "PostgreSQL-compatible pool, selected PostgreSQL 18 application provider (DB-01); owner-controlled schema authorisation, separate migration/runtime/diagnostic roles, no private Temporal database, direct cross-schema access or bootstrap credentials. APP-02/03/04 backup, monitoring and restart/recovery obligations; no acceptance inferred from declaration.",
       "optional": false,
       "failureBehavior": "Refuse affected operations and report unavailable until the store and its migrations are ready; no in-memory or file fallback store, and never a synthetic allow."
+    },
+    {
+      "id": "trusted-time",
+      "kind": "time",
+      "port": "AuthorisationClock",
+      "contract": "CONTRACT.md",
+      "compatibility": "Qualified Clock time and applicable UTC-01 assurance; canonical UTC instants, elapsed durations and verified freshness.",
+      "optional": false,
+      "failureBehavior": "Refuse time-dependent access or mutation if required time authority is unknown; do not fabricate an allow."
     }
   ]
 }

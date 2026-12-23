@@ -6,31 +6,170 @@
   "provides": [
     {
       "capability": "Authorisation",
-      "contractVersion": "4"
+      "contractVersion": "5",
+      "interfaces": [
+        "access-decision",
+        "permission-policy",
+        "role-management",
+        "grant-management",
+        "access-review",
+        "access-administration",
+        "access-scope-query",
+        "access-policy-settings",
+        "access-http",
+        "access-lifecycle",
+        "access-events",
+        "access-report-source",
+        "error-definitions",
+        "access-presentation",
+        "help-resources",
+        "internationalisation-resources"
+      ]
     }
   ],
   "requires": [
     {
-      "capability": "Authentication",
+      "capability": "Clock",
       "contractVersion": "1",
       "optional": false,
-      "purpose": "the subject of every decision is an AuthenticatedPrincipal; the host passes it in, so there is no package dependency"
+      "interfaces": [
+        "current-time",
+        "temporal-arithmetic",
+        "temporal-validation"
+      ],
+      "purpose": "Trusted time semantics are essential; a structurally equivalent host port is permitted. Use canonical time semantics. Reject invalid temporal inputs."
     },
     {
       "capability": "Identity",
       "contractVersion": "1",
       "optional": false,
-      "purpose": "groups, lineage, tenants and membership status, adapted by the host to the AuthorisationDirectory port; approval requirements, safety periods, owners and recovery holds through the AuthorisationGovernance port"
+      "interfaces": [
+        "standing-query",
+        "directory-query",
+        "governance-facts"
+      ],
+      "purpose": "Obtain authoritative current principal standing and scope from independently available Identity source reads. Read verified direct membership/group context from the independently available directory contract; no protected mutation. Read independent tenant/group and owner governance facts required for applicable decisions; no recursive protected command."
     },
     {
-      "capability": "Clock",
+      "capability": "ErrorNormalisation",
+      "contractVersion": "0.1.0",
+      "optional": false,
+      "interfaces": [
+        "normalise-error"
+      ],
+      "purpose": "Use canonical source catalogue and safe normalisation."
+    },
+    {
+      "capability": "UuidGenerator",
+      "contractVersion": null,
+      "contractStatus": "unpublished",
+      "optional": false,
+      "interfaces": [
+        "generate-uuid"
+      ],
+      "purpose": "Generate approved opaque identifiers."
+    },
+    {
+      "capability": "Cryptographic",
       "contractVersion": "1",
       "optional": false,
-      "purpose": "parsing, comparing, adding to and formatting dates and times; a package dependency on @nuxt-layers/clock, imported from its /core entry"
+      "interfaces": [
+        "content-digests",
+        "cryptographic-profiles",
+        "authenticated-encryption"
+      ],
+      "purpose": "Use approved versioned content digest contract. Require approved current profile. Bind opaque cursor context and protect integrity."
+    },
+    {
+      "capability": "Configuration",
+      "contractVersion": "1",
+      "optional": true,
+      "interfaces": [
+        "effective-settings"
+      ],
+      "purpose": "Receive independently resolved applicable settings without reciprocal protected query."
+    },
+    {
+      "capability": "Workflow",
+      "contractVersion": null,
+      "contractStatus": "unpublished",
+      "optional": true,
+      "interfaces": [
+        "approval-outcome"
+      ],
+      "purpose": "Consume independently verified exact completion evidence; no callback that re-enters Authorisation."
+    },
+    {
+      "capability": "Audit",
+      "contractVersion": null,
+      "contractStatus": "unpublished",
+      "optional": true,
+      "interfaces": [
+        "evidence-intake"
+      ],
+      "purpose": "Consume independently authenticated source intake and qualified receipt, not protected evidence-query authority."
+    },
+    {
+      "capability": "Privacy",
+      "contractVersion": null,
+      "contractStatus": "unpublished",
+      "optional": true,
+      "interfaces": [
+        "disclosure-constraint",
+        "retention-coordination"
+      ],
+      "purpose": "Receive independently qualified disclosure constraints. Receive scoped retention and erasure authority."
+    },
+    {
+      "capability": "LegalCompliance",
+      "contractVersion": null,
+      "contractStatus": "unpublished",
+      "optional": true,
+      "interfaces": [
+        "qualified-constraint"
+      ],
+      "purpose": "Receive qualified legal restrictions and holds."
+    },
+    {
+      "capability": "ThemeManager",
+      "contractVersion": null,
+      "contractStatus": "unpublished",
+      "optional": true,
+      "interfaces": [
+        "effective-theme"
+      ],
+      "purpose": "Use governing semantic theme."
+    },
+    {
+      "capability": "UI",
+      "contractVersion": null,
+      "contractStatus": "unpublished",
+      "optional": true,
+      "interfaces": [
+        "component-library"
+      ],
+      "purpose": "Use reusable accessible components."
+    },
+    {
+      "capability": "Authentication",
+      "contractVersion": "2",
+      "optional": true,
+      "interfaces": [
+        "authentication-assertion"
+      ],
+      "purpose": "Required in authenticated/guest modes, independently verified caller assertion; public mode only if explicitly eligible."
+    },
+    {
+      "capability": "Policy",
+      "contractVersion": null,
+      "contractStatus": "unpublished",
+      "optional": true,
+      "purpose": "Qualified policy applicability for governed changes; unknown refuses."
     }
   ],
   "publicExports": [
     ".",
+    "./core",
     "./contracts",
     "./capability",
     "./presentation",
@@ -39,39 +178,58 @@
   "ports": [
     {
       "port": "AuthorisationDatabase",
-      "optional": false
+      "optional": false,
+      "purpose": "Owner-scoped runtime and migration connections"
     },
     {
       "port": "AuthorisationDirectory",
-      "optional": false
-    },
-    {
-      "port": "AuthorisationEventSink",
-      "optional": true
+      "optional": false,
+      "purpose": "Current standing and direct memberships"
     },
     {
       "port": "AuthorisationGovernance",
-      "optional": false
-    },
-    {
-      "port": "AuthorisationSubjectResolver",
-      "optional": false
-    },
-    {
-      "port": "AuthorisationPermissions",
-      "optional": false
-    },
-    {
-      "port": "AuthorisationPolicy",
-      "optional": true
+      "optional": false,
+      "purpose": "Verified owner and installation appointment facts"
     },
     {
       "port": "AuthorisationClock",
-      "optional": true
+      "optional": false,
+      "purpose": "Qualified trusted time"
+    },
+    {
+      "port": "AuthorisationIdentifiers",
+      "optional": false,
+      "purpose": "Approved UUID generation"
+    },
+    {
+      "port": "AuthorisationIntegrity",
+      "optional": false,
+      "purpose": "Approved digest/profile and cursor protection"
+    },
+    {
+      "port": "AuthorisationSecurity",
+      "optional": false,
+      "purpose": "Verified caller/producer/resource and qualified constraints"
+    },
+    {
+      "port": "AuthorisationEvidence",
+      "optional": true,
+      "purpose": "Mandatory where qualified independent custody applies"
+    },
+    {
+      "port": "AuthorisationEventSink",
+      "optional": true,
+      "purpose": "Recoverable transport"
+    },
+    {
+      "port": "AuthorisationSubjectResolver",
+      "optional": true,
+      "purpose": "Required in HTTP mode"
     }
   ],
   "integration": {
-    "consumers": "domain capabilities describe their resources and ask for decisions through the public contract; they never read the authorisation schema",
-    "composition": "host supplies ports from a Nitro plugin; persistence follows ADR-0002; groups and memberships belong to Identity"
-  }
+    "consumers": "Target contract 5; runtime version 4 is not conformant. Consumers use only permitted public operations and source-qualified metadata.",
+    "composition": "One composeAuthorisation operation; no IAM import cycle; host supplies qualified source ports and owner-scoped resources. Optional HTTP and presentation."
+  },
+  "status": "target-contract"
 }

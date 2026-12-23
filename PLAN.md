@@ -2,7 +2,17 @@
 
 > **In short:** what Authorisation has delivered, and the work still open to meet the governing architecture. External documents named here are listed in [Resources](RESOURCES.md).
 
-## Next
+## Target contract implementation readiness
+
+Contract 5 target preparation supersedes the older version 4 implementation backlog where inconsistent. Do not implement legacy approval routes or direct mutation bypasses. Remaining work:
+
+1. Reconcile Identity current source observations, Authentication assertion v2 and IAM Integration adapters; establish UUID, Cryptographic, Policy/Workflow and Audit provider bindings and affected-mode acceptance.
+2. Implement the target core, one composition call, guarded typed/HTTP surfaces, scope/policy/evidence restrictions, atomic receipts/outbox, migration of legacy state, source lifecycle and restricted restoration.
+3. Implement selected optional presentation, complete help and message resources, and reconcile maintainer documents and actual storage register. Refresh package exports, manifest implementation version, actual dependencies and lockfile in implementation PRs.
+4. Independently verify every CONTRACT.md acceptance condition and G2–G4 in the selected infrastructure; no acceptance evidence has been produced by this documentation change.
+5. Authorised toolchain synchronisation must reconcile package.json, lockfile, workspace and actual CI versions with the declared current catalogue. No package or lockfile changes made here.
+
+## Next (version 4 backlog; superseded where inconsistent)
 
 Open work, in order. Each item is its own pull request with tests, and keeps `pnpm check` green.
 

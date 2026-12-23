@@ -2,6 +2,14 @@
 
 > **In short:** major changes to `@nuxt-layers/authorisation`, newest first. Formal release versions are suspended during development and resume when a release lifecycle is approved; the 1.0.0 entry is a historical record.
 
+## 2026-12-23
+
+Documentation-only target contract revision (5.0.0-target). No production code, database, runtime package, tests or release changed.
+
+- Reconcile the public contract with AUTHZ-01–13: scoped security domains, explicit deny, strong current authority, bounded grants, immutable intents, external procedure evidence, source events and independent custody, review, recovery, typed operations and guarded HTTP.
+- Declare target discovery interfaces, required and conditional dependencies, infrastructure obligations and current toolchain catalogue. Preserve the version 4 baseline as migration evidence.
+- Record cross-artefact reconciliation requirements, update common contribution instructions and clarify target implementation and substitute acceptance.
+
 ## 2026-12-16
 
 Repository preparation and documentation reconciliation; no change to the runtime, public API, database objects or behaviour.
