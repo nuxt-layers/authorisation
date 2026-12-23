@@ -21,19 +21,26 @@ describe('Authorisation repository foundation', () => {
       './presentation': './presentation/index.ts',
       './tailwind.css': './tailwind.css',
     })
-    expect(manifest.publicExports).toEqual(Object.keys(pkg.exports))
+    // capability.json declares the version 5 target; ./core is declared there and not yet exported.
+    expect(manifest.status).toBe('target-contract')
+    expect(manifest.publicExports).toEqual(['.', './core', './contracts', './capability', './presentation', './tailwind.css'])
+    expect(manifest.publicExports.filter((entry: string) => entry !== './core')).toEqual(Object.keys(pkg.exports))
   })
 
-  it('provides the Authorisation contract and requires Authentication and Identity by contract only, and Clock as its one layer package', () => {
-    expect(manifest.provides).toEqual([{ capability: 'Authorisation', contractVersion: '4' }])
-    expect(manifest.requires.map((r: { capability: string }) => r.capability)).toEqual(['Authentication', 'Identity', 'Clock'])
+  it('declares the target contract and its required capabilities, and depends on Clock as its one layer package', () => {
+    expect(manifest.provides.map((p: { capability: string, contractVersion: string }) => [p.capability, p.contractVersion])).toEqual([['Authorisation', '5']])
+    const required = manifest.requires.filter((r: { optional: boolean }) => !r.optional).map((r: { capability: string }) => r.capability)
+    expect(required).toEqual(['Clock', 'Identity', 'ErrorNormalisation', 'UuidGenerator', 'Cryptographic'])
     // Clock is the one layer it depends on as a package: dates and times are Clock's, never reimplemented here.
     expect(Object.keys(pkg.dependencies ?? {}).filter(name => name.startsWith('@nuxt-layers/'))).toEqual(['@nuxt-layers/clock'])
   })
 
-  it('declares database, directory, governance, subject resolver and permissions as required ports and the rest as optional', () => {
+  it('declares the target required ports and leaves the rest optional', () => {
     const required = manifest.ports.filter((p: { optional: boolean }) => !p.optional).map((p: { port: string }) => p.port)
-    expect(required).toEqual(['AuthorisationDatabase', 'AuthorisationDirectory', 'AuthorisationGovernance', 'AuthorisationSubjectResolver', 'AuthorisationPermissions'])
+    expect(required).toEqual([
+      'AuthorisationDatabase', 'AuthorisationDirectory', 'AuthorisationGovernance', 'AuthorisationClock',
+      'AuthorisationIdentifiers', 'AuthorisationIntegrity', 'AuthorisationSecurity', 'AuthorisationServiceAuthority',
+    ])
   })
 
   it('declares every runtime import as a dependency rather than relying on the host', () => {

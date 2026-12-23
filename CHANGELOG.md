@@ -4,6 +4,7 @@
 
 ## 2026-12-23
 
+- Updated the repository foundation tests to check the declared version 5 target manifest; they still described version 4 and failed. Runtime unchanged.
 - Added the Message Queue permission registry mapping to the target contract (17 names with caller, risk, effect and assurance). Service callers stay limited to low and medium risk; Message Queue's high rating of its service operations and its automated lifecycle maintenance remain to be reconciled.
 - Reconciled target receiving ports and available provider contracts, including Audit target 1; corrected service/guest assurance, opaque source revisions, commit guards, exact HTTP projection and command/cursor integrity binding. Added explicit documentation acceptance traceability and distinguished provider delivery/verification from independent target implementation readiness.
 
