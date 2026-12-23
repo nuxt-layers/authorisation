@@ -863,3 +863,29 @@ The following are acceptance conditions, not execution evidence. Apply all gover
 
 The access-decision and access-administration boundaries are established by the accepted architecture. No new general policy engine, external decision authority or architectural restructuring is required. Provider-owned contract publication and accepted operational bindings remain subsequent cross-owner implementation/acceptance deliverables. The receiving interfaces and failure semantics are fully specified for independent Authorisation implementation and substitutes; unavailable required evidence must refuse execution. That provider delivery is not evidence of a functioning integration and does not authorise an IAM workaround.
 
+
+### Message Queue owner-qualified permission registry mapping (target v5)
+
+The Message Queue design retains its dotted public permission vocabulary. Apply this exhaustive, one-to-one owner-declared mapping to the canonical resource:action registry, never generic separator rewriting.
+
+| MQ permission | Authorisation registry name |
+|---|---|
+| message-queue.administration.read | message-queue.administration:read |
+| message-queue.configuration.manage | message-queue.configuration:manage |
+| message-queue.consume | message-queue:consume |
+| message-queue.control.read | message-queue.control:read |
+| message-queue.custody.read | message-queue.custody:read |
+| message-queue.delivery.read | message-queue.delivery:read |
+| message-queue.dispatch | message-queue:dispatch |
+| message-queue.dispatch.manage | message-queue.dispatch:manage |
+| message-queue.evidence.relay | message-queue.evidence:relay |
+| message-queue.handoff | message-queue:handoff |
+| message-queue.history.export | message-queue.history:export |
+| message-queue.lifecycle.manage | message-queue.lifecycle:manage |
+| message-queue.provider.manage | message-queue.provider:manage |
+| message-queue.recovery.manage | message-queue.recovery:manage |
+| message-queue.status.read | message-queue.status:read |
+| message-queue.subscription.manage | message-queue.subscription:manage |
+| message-queue.subscription.read | message-queue.subscription:read |
+
+Owner message-queue; resource type exactly the portion before colon for each registered permission. MQ supplies a trusted descriptor of that canonical type bound to the actual target and scope; do not change the actual target or infer broad permission from descriptor type. Each registration must have owner-defined description, risk, effect, allowed scopes and assurance, no public/guest eligibility or implicit delegation. Read → view; export and controls → change, independent export permit, high-risk controls require phishing-resistant step-up ≤5 minutes and any stricter required procedure/approval. Handoff, dispatch, consume and evidence relay are scoped workload operations only, never assignable browser privileges. Policy/role grants match canonical names; published MQ dotted names remain unchanged and cannot be accepted as alternate wildcard grants. Unregistered, ambiguous or conflicting entry denies. MQ enforces containment, target revision, approval, audit, lifecycle and current source/recipient decisions independently; registry allowance is necessary not sufficient. Register only through existing source-owner catalogue port, no new Authorisation runtime operation or dependency.
