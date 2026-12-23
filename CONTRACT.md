@@ -910,3 +910,26 @@ The four service-only permissions are refused to person callers, are never assig
 - Automated lifecycle maintenance by a workload cannot use message-queue.lifecycle:manage, which is critical and human only. That mode refuses until Message Queue declares a separate service permission and Authorisation maps it.
 
 Policy and role grants match canonical names. Published MQ dotted names remain unchanged and cannot be accepted as alternate wildcard grants. An unregistered, ambiguous or conflicting entry denies. MQ enforces containment, target revision, approval, audit, lifecycle and current source and recipient decisions independently; a registry allowance is necessary, not sufficient.
+
+### Temporal Gateway permission registration (TG-01–05)
+
+The existing Gateway dotted command vocabulary remains stable. Authorisation registration uses the exact resource:action names below, owner `temporal-gateway`, active definition revision 1. No automatic conversion, wildcard registration or alias grants. The issuing owner declares no public, guest, delegated or owner-delegable eligibility; catalogue facts are empty unless subsequently versioned. Resource type is the full name before the colon; build a current trusted descriptor with actual scope and opaque resource/worker/binding ID, not a browser-provided claim. Tenant scope requires the source-verified owning group; absence refuses rather than inventing one. Installation uses Domain 2 and no tenant/group. The source owns eligibility, including exact run/attempt. All mappings require exact individually assigned rights; a source service has verified standing, credential audience, approved purpose and scoped mTLS/JWT, not human AAL.
+
+| Gateway identifier | Authorisation name | Risk | Effect | Scope | Additional restriction |
+|---|---|---|---|---|---|
+| temporal-gateway.binding.manage | temporal-gateway.binding:manage | medium | change | installation | human-approved binding; scoped service may connect/drain/close only an already-approved immutable revision; no service setting change |
+| temporal-gateway.worker.manage | temporal-gateway.worker:manage | medium | change | installation | service starts/drains/stops only registered deployment; human change requires separate current approval |
+| temporal-gateway.status.read | temporal-gateway.status:read | low | view | both | exact deployment/status |
+| temporal-gateway.inventory.read | temporal-gateway.inventory:read | medium | view | installation | installation Reader only; explicit grant |
+| temporal-gateway.resource.read | temporal-gateway.resource:read | low | view | both | exact resource |
+| temporal-gateway.execution.start | temporal-gateway.execution:start | medium | change | both | exact owner resource and source eligibility |
+| temporal-gateway.execution.signal | temporal-gateway.execution:signal | medium | change | both | exact run and source eligibility |
+| temporal-gateway.execution.cancel | temporal-gateway.execution:cancel | medium | change | both | exact run and source eligibility |
+| temporal-gateway.schedule.create | temporal-gateway.schedule:create | medium | change | both | exact schedule |
+| temporal-gateway.schedule.update | temporal-gateway.schedule:update | medium | change | both | exact schedule |
+| temporal-gateway.schedule.control | temporal-gateway.schedule:control | medium | change | both | exact schedule |
+| temporal-gateway.execution.reconcile | temporal-gateway.execution:reconcile | medium | view | both | exact operation, no change |
+| temporal-gateway.execution.recover | temporal-gateway.execution:recover | critical | change | both | human only; AAL2 phishing resistant, max age 300 seconds, source procedure and evidence |
+| temporal-gateway.worker.execute | temporal-gateway.worker:execute | medium | change | both | non-human only, exact registered handler/attempt |
+
+“Both” means installation or actual tenant, not an inherited grant. Register the explicit service-eligible subset (all low/medium entries except human-only changes as restricted above); apply higher effective risk and assurance where applicable. Human sensitive binding/worker changes and recovery require phishing-resistant AAL2 within 300 seconds or stricter current policy, explicit human authority and required procedure/evidence; machine lifecycle cannot make or approve those changes. For medium-risk shared catalogue operations, Gateway/source must enforce this additional human branch before calling the provider; the Authorisation decision alone is insufficient. Domain 1 native Infrastructure administration remains outside application IAM and cannot imply Gateway rights. A deny, step-up, unavailable decision, missing descriptor/group or missing required procedure refuses; no provider access. Recheck on each stage and disclosure. Existing accepted unrelated registrations/roles are unchanged. New permissions must not appear through existing wildcard snapshots.
