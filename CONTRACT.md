@@ -864,6 +864,53 @@ The following are acceptance conditions, not execution evidence. Apply all gover
 The access-decision and access-administration boundaries are established by the accepted architecture. No new general policy engine, external decision authority or architectural restructuring is required. Provider-owned contract publication and accepted operational bindings remain subsequent cross-owner implementation/acceptance deliverables. The receiving interfaces and failure semantics are fully specified for independent Authorisation implementation and substitutes; unavailable required evidence must refuse execution. That provider delivery is not evidence of a functioning integration and does not authorise an IAM workaround.
 
 
+### Message Queue owner-qualified permission registry mapping (target v5)
+
+The Message Queue design retains its dotted public permission vocabulary. Apply this exhaustive, one-to-one owner-declared mapping to the canonical resource:action registry, never generic separator rewriting.
+
+| MQ permission | Authorisation registry name |
+|---|---|
+| message-queue.administration.read | message-queue.administration:read |
+| message-queue.configuration.manage | message-queue.configuration:manage |
+| message-queue.consume | message-queue:consume |
+| message-queue.control.read | message-queue.control:read |
+| message-queue.custody.read | message-queue.custody:read |
+| message-queue.delivery.read | message-queue.delivery:read |
+| message-queue.dispatch | message-queue:dispatch |
+| message-queue.dispatch.manage | message-queue.dispatch:manage |
+| message-queue.evidence.relay | message-queue.evidence:relay |
+| message-queue.handoff | message-queue:handoff |
+| message-queue.history.export | message-queue.history:export |
+| message-queue.lifecycle.manage | message-queue.lifecycle:manage |
+| message-queue.provider.manage | message-queue.provider:manage |
+| message-queue.recovery.manage | message-queue.recovery:manage |
+| message-queue.status.read | message-queue.status:read |
+| message-queue.subscription.manage | message-queue.subscription:manage |
+| message-queue.subscription.read | message-queue.subscription:read |
+
+Owner message-queue; resource type exactly the portion before colon for each registered permission. MQ supplies a trusted descriptor of that canonical type bound to the actual target and scope; do not change the actual target or infer broad permission from descriptor type. Register only through existing source-owner catalogue port, no new Authorisation runtime operation or dependency.
+
+Each registration has an owner-defined description and the classification below. All set publicEligible, guestEligible, delegable and ownerDelegable to false, and name only the scope kinds (tenant, installation) that apply.
+
+| Registry names | Caller | Risk | Effect | Assurance |
+|---|---|---|---|---|
+| administration:read, control:read, custody:read, delivery:read, status:read, subscription:read (each under its message-queue resource) | Person or service | low; the owner may raise it, but a service caller is refused above medium | view | Default for the risk |
+| message-queue.history:export | Person | high | change | AAL2, phishing resistant, at most 300 seconds |
+| message-queue.configuration:manage, message-queue.dispatch:manage, message-queue.recovery:manage, message-queue.subscription:manage | Person | high | change | AAL2, phishing resistant, at most 300 seconds |
+| message-queue.lifecycle:manage, message-queue.provider:manage | Person | critical | change | AAL2, phishing resistant, at most 300 seconds |
+| message-queue:handoff, message-queue:dispatch, message-queue:consume, message-queue.evidence:relay | Service only | medium | change | None: service proof has null human AAL |
+
+Export needs its own permit in addition to the matching read. Controls also need any applicable policy and procedure.
+
+The four service-only permissions are refused to person callers, are never assignable as browser privileges and are excluded from built-in role pattern expansion. They reach a named service identity only through an explicit scoped role or grant.
+
+**Unresolved with Message Queue.** Context and decision rules never permit a high or critical permission to a service caller, and no registration here relaxes that:
+
+- A Message Queue declaration that rates the four service-only permissions high conflicts with this mapping. Registration with that rating does not make them usable: the decision refuses.
+- Automated lifecycle maintenance by a workload cannot use message-queue.lifecycle:manage, which is critical and human only. That mode refuses until Message Queue declares a separate service permission and Authorisation maps it.
+
+Policy and role grants match canonical names. Published MQ dotted names remain unchanged and cannot be accepted as alternate wildcard grants. An unregistered, ambiguous or conflicting entry denies. MQ enforces containment, target revision, approval, audit, lifecycle and current source and recipient decisions independently; a registry allowance is necessary, not sufficient.
+
 ### Temporal Gateway permission registration (TG-01–05)
 
 The existing Gateway dotted command vocabulary remains stable. Authorisation registration uses the exact resource:action names below, owner `temporal-gateway`, active definition revision 1. No automatic conversion, wildcard registration or alias grants. The issuing owner declares no public, guest, delegated or owner-delegable eligibility; catalogue facts are empty unless subsequently versioned. Resource type is the full name before the colon; build a current trusted descriptor with actual scope and opaque resource/worker/binding ID, not a browser-provided claim. Tenant scope requires the source-verified owning group; absence refuses rather than inventing one. Installation uses Domain 2 and no tenant/group. The source owns eligibility, including exact run/attempt. All mappings require exact individually assigned rights; a source service has verified standing, credential audience, approved purpose and scoped mTLS/JWT, not human AAL.
