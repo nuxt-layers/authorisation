@@ -30,7 +30,7 @@ describe('Authorisation repository foundation', () => {
   it('declares the target contract and its required capabilities, and depends on Clock as its one layer package', () => {
     expect(manifest.provides.map((p: { capability: string, contractVersion: string }) => [p.capability, p.contractVersion])).toEqual([['Authorisation', '5']])
     const required = manifest.requires.filter((r: { optional: boolean }) => !r.optional).map((r: { capability: string }) => r.capability)
-    expect(required).toEqual(['Clock', 'Identity', 'ErrorNormalisation', 'UuidGenerator', 'Cryptographic'])
+    expect(required).toEqual(['Clock', 'Identity', 'ErrorNormalisation', 'UUIDGenerator', 'Cryptographic'])
     // Clock is the one layer it depends on as a package: dates and times are Clock's, never reimplemented here.
     expect(Object.keys(pkg.dependencies ?? {}).filter(name => name.startsWith('@nuxt-layers/'))).toEqual(['@nuxt-layers/clock'])
   })
